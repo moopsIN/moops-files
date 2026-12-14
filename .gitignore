@@ -21,3 +21,7 @@ dist/
 
 # Planning & PM docs (local only)
 docs/
+
+# Test output
+test-results/
+playwright-report/

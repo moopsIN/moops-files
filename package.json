@@ -7,7 +7,15 @@
     "dev": "vite",
     "build": "tsc && vite build",
     "preview": "vite preview",
-    "tauri": "tauri"
+    "tauri": "tauri",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:e2e": "playwright test",
+    "fmt:rs": "cargo fmt --manifest-path src-tauri/Cargo.toml",
+    "lint:rs": "cargo fmt --manifest-path src-tauri/Cargo.toml --check && cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings",
+    "test:rs": "cargo test --manifest-path src-tauri/Cargo.toml",
+    "check": "npm run lint:rs && npm run test:rs && npm run typecheck && npm run test && npm run test:e2e"
   },
   "dependencies": {
     "@fontsource-variable/archivo": "^5.3.1",
@@ -15,8 +23,11 @@
     "@tauri-apps/plugin-opener": "^2"
   },
   "devDependencies": {
+    "@playwright/test": "^1.66.0",
     "@tauri-apps/cli": "^2",
+    "jsdom": "^31.3.0",
     "typescript": "~6.0.3",
-    "vite": "^8.0.16"
+    "vite": "^8.0.16",
+    "vitest": "^5.1.2"
   }
 }
