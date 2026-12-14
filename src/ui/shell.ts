@@ -45,7 +45,7 @@ const frameHtml = (os: Os) =>
       <input class="pathin" id="pathin" aria-label="Go to folder" spellcheck="false" autocomplete="off" hidden>
       <select id="sort" aria-label="Sort by"><option value="name">Name</option><option value="date">Modified</option><option value="size">Size</option><option value="kind">Kind</option></select>
       <button class="btn" id="hid" aria-pressed="false" title="Show hidden files" aria-label="Show hidden files">${UI.eye}</button>
-      <button class="btn" id="newdir" style="--b:var(--p4)" title="New folder">+ Folder</button>
+      <button class="btn" id="newdir" style="--b:var(--p4)" title="New folder" aria-label="New folder">+ Folder</button>
     </div>
     <div class="fwrap"><div class="files grid" id="files" tabindex="0" aria-label="Files"></div></div>
     <footer class="stat"><span id="st"></span><span id="st2"></span></footer>
