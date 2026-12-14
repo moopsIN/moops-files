@@ -1,0 +1,42 @@
+/* MoopsFiles design tokens — see docs/design.md. Values ported from prototype/index.html. */
+:root {
+  color-scheme: light dark;
+
+  /* Theme (user-editable; overwritten at runtime from the active theme JSON) */
+  --g: #ffe9d9;      /* ground */
+  --p1: #ffc8dd;     /* pastels */
+  --p2: #bde0fe;
+  --p3: #caf0c4;
+  --p4: #fff1a6;
+  --p5: #dcc8ff;
+  --acc: #ff5d8f;    /* accent */
+  --fold: #ffd166;   /* folder fill */
+  --r: 14px;         /* corner radius */
+  --d: 3px;          /* hard shadow offset */
+
+  /* Fixed */
+  --bw: 2px;
+  --sz: 88px;
+  --ink: #141414;
+  --line: #141414;
+  --mute: #141414b0;
+
+  /* Derived */
+  --bg: light-dark(var(--g), #2a2735);
+  --sh: light-dark(#141414, #09080d);
+  --paper: light-dark(#ffffff, #f6f3ee);
+  --hair: color-mix(in srgb, var(--line) 12%, transparent);
+  --tint: color-mix(in srgb, var(--acc) 9%, #fff);
+
+  /* Motion */
+  --spring: cubic-bezier(0.3, 1.6, 0.5, 1);
+
+  /* Type */
+  --font: "Archivo Variable", Archivo, system-ui, sans-serif;
+}
+:root[data-theme="light"] { color-scheme: light; }
+:root[data-theme="dark"] { color-scheme: dark; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}
