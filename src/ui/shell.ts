@@ -41,7 +41,7 @@ const frameHtml = (os: Os) =>
       <button class="btn" id="bk" aria-label="Back" title="Back">${UI.back}</button>
       <button class="btn" id="fw" aria-label="Forward" title="Forward">${UI.fwd}</button>
       <button class="btn" id="up" aria-label="Up one folder" title="Up one folder">${UI.up}</button>
-      <nav class="crumbs" id="crumbs" aria-label="Path" title="Double-click to type a path"></nav>
+      <nav class="crumbs" id="crumbs" aria-label="Path" title="Click empty space to type a path"></nav>
       <input class="pathin" id="pathin" aria-label="Go to folder" spellcheck="false" autocomplete="off" hidden>
       <select id="sort" aria-label="Sort by"><option value="name">Name</option><option value="date">Modified</option><option value="size">Size</option><option value="kind">Kind</option></select>
       <button class="btn" id="hid" aria-pressed="false" title="Show hidden files" aria-label="Show hidden files">${UI.eye}</button>

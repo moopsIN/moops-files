@@ -294,7 +294,8 @@ export function startApp(frame: Frame, os: Os, toast: (m: string) => void): void
     if (t.closest("#hid")) toggleHidden();
     if (t.closest("#theme-btn")) toast("Theme panel arrives in Phase 5");
   });
-  $("#crumbs").addEventListener("dblclick", editPath);
+  // Clicking the empty part of the path bar switches it to a text field; crumbs still navigate.
+  $("#crumbs").addEventListener("click", (e) => { if (e.target === e.currentTarget) editPath(); });
 
   files.addEventListener("click", (e) => {
     const el = (e.target as Element).closest<HTMLElement>(".it");

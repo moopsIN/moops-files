@@ -116,7 +116,7 @@ input[type="range"]:hover::-webkit-slider-thumb { transform: scale(1.15); }
 /* ---------- files card ---------- */
 .files-card { display: flex; flex-direction: column; padding: 0; overflow: hidden; }
 .bar { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-bottom: 1px solid var(--hair); }
-.crumbs { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; flex: 1; color: var(--mute); }
+.crumbs { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; flex: 1; align-self: stretch; color: var(--mute); cursor: text; }
 .crumb { border: 0; background: none; border-radius: 8px; padding: 0 8px; min-height: 34px; font-size: 14px; font-weight: 600; color: var(--mute); cursor: pointer; transition: transform 0.15s var(--spring), background 0.15s; }
 .crumb:hover { background: var(--tint); color: var(--ink); transform: translateY(-1px); }
 .crumb:last-of-type { color: var(--ink); font-weight: 800; font-size: 16px; }
