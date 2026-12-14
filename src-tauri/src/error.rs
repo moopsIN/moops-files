@@ -10,6 +10,10 @@ pub enum ErrorKind {
     PermissionDenied,
     NotADirectory,
     InvalidPath,
+    InvalidName,
+    AlreadyExists,
+    Cancelled,
+    Unsupported,
     Io,
 }
 
@@ -35,6 +39,7 @@ impl From<io::Error> for AppError {
             io::ErrorKind::NotFound => ErrorKind::NotFound,
             io::ErrorKind::PermissionDenied => ErrorKind::PermissionDenied,
             io::ErrorKind::NotADirectory => ErrorKind::NotADirectory,
+            io::ErrorKind::AlreadyExists => ErrorKind::AlreadyExists,
             _ => ErrorKind::Io,
         };
         Self::new(kind, e.to_string())
