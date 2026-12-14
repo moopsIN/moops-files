@@ -1,7 +1,7 @@
 // SVG icons (ported from the prototype). Colours come from theme tokens.
 
-export type Kind =
-  | "dir" | "img" | "doc" | "pdf" | "code" | "zip" | "audio" | "video" | "sheet" | "disk";
+import type { Kind } from "../api";
+export type { Kind };
 
 export const KINDS: Record<Kind, { label: string; fill: string }> = {
   dir: { label: "Folder", fill: "var(--fold)" },
@@ -14,6 +14,7 @@ export const KINDS: Record<Kind, { label: string; fill: string }> = {
   video: { label: "Video", fill: "var(--p5)" },
   sheet: { label: "Spreadsheet", fill: "var(--p3)" },
   disk: { label: "Disk image", fill: "var(--p4)" },
+  other: { label: "File", fill: "#e9e6e1" },
 };
 
 const K = "#141414"; // icon outlines stay ink-black on pastel fills in both modes
@@ -26,6 +27,8 @@ export function fileIcon(kind: Kind): string {
   if (kind === "dir") return folderIcon();
   return `<svg viewBox="0 0 52 64" aria-hidden="true"><path d="M6 3h27l15 15v41a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z" style="fill:${KINDS[kind].fill}" stroke="${K}" stroke-width="2.4" stroke-linejoin="round"/><path d="M33 3v15h15" fill="#fff" stroke="${K}" stroke-width="2.4" stroke-linejoin="round"/><path d="M13 36h26M13 45h18" stroke="${K}" stroke-width="2.6" stroke-linecap="round" opacity=".35"/></svg>`;
 }
+
+export const driveIcon = `<svg viewBox="0 0 64 52" aria-hidden="true"><rect x="4" y="12" width="56" height="30" rx="6" style="fill:var(--p4)" stroke="${K}" stroke-width="3.5"/><path d="M4 30h56" stroke="${K}" stroke-width="3"/><circle cx="50" cy="36" r="2.6" fill="${K}"/></svg>`;
 
 export const binIcon = `<svg viewBox="0 0 64 52" aria-hidden="true"><path d="M14 14h36l-4 34H18z" style="fill:var(--p2)" stroke="${K}" stroke-width="4" stroke-linejoin="round"/><path d="M9 14h46M25 14V7h14v7M27 22v18M37 22v18" fill="none" stroke="${K}" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 
