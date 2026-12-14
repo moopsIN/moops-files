@@ -27,6 +27,7 @@ sysinfo = "0.40.5"
 thiserror = "2.0.21"
 notify = "9.0.0"
 notify-debouncer-mini = "0.8.0"
+clipboard-rs = "0.3.6"
 
 
 # Read the optimization guideline for more details: https://tauri.app/concept/size/#cargo-configuration
