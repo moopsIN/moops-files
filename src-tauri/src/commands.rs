@@ -180,3 +180,20 @@ pub fn cancel_op(ops_state: State<'_, Ops>, id: u32) {
         f.store(true, Ordering::Relaxed);
     }
 }
+
+// ---------- Phase 4: system clipboard ----------
+
+#[tauri::command]
+pub async fn clipboard_write_files(targets: Vec<String>) -> AppResult<()> {
+    blocking(move || crate::clip::write_files(targets)).await
+}
+
+#[tauri::command]
+pub async fn clipboard_read_files() -> AppResult<Vec<String>> {
+    blocking(crate::clip::read_files).await
+}
+
+#[tauri::command]
+pub async fn clipboard_write_text(text: String) -> AppResult<()> {
+    blocking(move || crate::clip::write_text(text)).await
+}

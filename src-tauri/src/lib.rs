@@ -1,7 +1,9 @@
 mod bin_ops;
+mod clip;
 mod commands;
 mod error;
 mod fs_ops;
+mod menu;
 mod ops;
 mod places;
 mod watcher;
@@ -31,10 +33,14 @@ pub fn run() {
             commands::watch_dir,
             commands::transfer,
             commands::cancel_op,
+            commands::clipboard_write_files,
+            commands::clipboard_read_files,
+            commands::clipboard_write_text,
         ])
         .manage(commands::Ops::default())
         .manage(watcher::FolderWatcher::default())
         .setup(|app| {
+            menu::install(app)?;
             window::create_main(app)?;
             Ok(())
         })
