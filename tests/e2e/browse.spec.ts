@@ -99,11 +99,6 @@ test("selection: click, toggle, range, select all, arrows, Enter opens", async (
   expect(await crumbs(page)).toEqual(["Home", "Documents"]);
 });
 
-test("files say opening arrives later", async ({ page }) => {
-  await tile(page, "notes.txt").dblclick();
-  await expect(page.locator(".toast")).toContainText("Phase 3");
-});
-
 test("view and size are remembered per folder", async ({ page }) => {
   await page.getByRole("button", { name: "List view" }).click();
   await tile(page, "Documents").dblclick();
