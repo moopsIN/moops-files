@@ -1,7 +1,8 @@
 // Dev-only fake file system for the browser preview and Playwright. Never bundled in the app:
 // main.ts imports it only when running `vite` outside the Tauri window.
+import { emit } from "@tauri-apps/api/event";
 import { mockIPC } from "@tauri-apps/api/mocks";
-import type { AppError, Drive, Entry, Kind, Places } from "../api";
+import type { AppError, Drive, Entry, Kind, Places, Trashed } from "../api";
 
 const HOME = "/Users/sample";
 const DAY = 86_400_000;
@@ -80,6 +81,113 @@ function listDir(path: string): Entry[] {
   });
 }
 
+// ---------- mutations (mirror src-tauri/src/ops.rs naming rules) ----------
+const parentOf = (p: string) => p.slice(0, p.lastIndexOf("/")) || "/";
+const nameOf = (p: string) => p.slice(p.lastIndexOf("/") + 1);
+const join = (dir: string, name: string) => (dir === "/" ? `/${name}` : `${dir}/${name}`);
+function dirNode(path: string): Node {
+  const n = find(path);
+  if (!n) throw err("notFound", "No such file or directory (os error 2)");
+  if (n.kind !== "dir") throw err("notADirectory", `${path} is not a folder`);
+  return n;
+}
+function splitExt(name: string, isDir: boolean): [string, string] {
+  const i = name.lastIndexOf(".");
+  return i > 0 && !isDir ? [name.slice(0, i), name.slice(i)] : [name, ""];
+}
+function freeName(dir: Node, name: string, isDir: boolean, style: "copy" | "number"): string {
+  const kids = dir.children!;
+  if (!kids[name]) return name;
+  const [base, ext] = splitExt(name, isDir);
+  for (let k = style === "copy" ? 1 : 2; ; k++) {
+    const c = style === "copy" ? (k === 1 ? `${base} copy${ext}` : `${base} copy ${k}${ext}`) : `${base} ${k}${ext}`;
+    if (!kids[c]) return c;
+  }
+}
+function validName(name: string): string {
+  const n = name.trim();
+  if (!n || n === "." || n === "..") throw err("invalidName", "Names can’t be empty");
+  const bad = [...n].find((c) => '/\\:*?"<>|'.includes(c));
+  if (bad) throw err("invalidName", `Names can’t contain “${bad}”`);
+  return n;
+}
+const clone = (n: Node): Node => ({ ...n, children: n.children && Object.fromEntries(Object.entries(n.children).map(([k, v]) => [k, clone(v)])) });
+const trashStore = new Map<string, Node>();
+const log: { opened: string[]; revealed: string[] } = { opened: [], revealed: [] };
+
+function create(parent: string, name: string, kind: Kind): string {
+  const dir = dirNode(parent);
+  const n = freeName(dir, validName(name), kind === "dir", "number");
+  dir.children![n] = kind === "dir" ? dir_({}) : { kind, size: 0, age: 0 };
+  return join(parent, n);
+}
+const dir_ = (c: Record<string, Node>): Node => ({ kind: "dir", children: c, age: 0 });
+
+function renameItem(path: string, newName: string): string {
+  const name = validName(newName);
+  const parent = dirNode(parentOf(path));
+  const node = parent.children![nameOf(path)];
+  if (!node) throw err("notFound", "No such file or directory (os error 2)");
+  if (parent.children![name] && name.toLowerCase() !== nameOf(path).toLowerCase()) throw err("alreadyExists", `“${name}” already exists here`);
+  delete parent.children![nameOf(path)];
+  parent.children![name] = node;
+  return join(parentOf(path), name);
+}
+
+function transfer(targets: string[], dest: string, mode: "copy" | "move"): string[] {
+  const d = dirNode(dest);
+  for (const t of targets) {
+    if (find(t)?.kind === "dir" && (dest === t || dest.startsWith(t + "/")) && !(mode === "move" && parentOf(t) === dest)) {
+      throw err("invalidPath", "A folder can’t go inside itself");
+    }
+  }
+  return targets.map((t) => {
+    const src = dirNode(parentOf(t));
+    const node = src.children![nameOf(t)];
+    if (!node) throw err("notFound", "No such file or directory (os error 2)");
+    if (mode === "move" && parentOf(t) === dest) return t;
+    const n = freeName(d, nameOf(t), node.kind === "dir", "copy");
+    d.children![n] = mode === "copy" ? { ...clone(node), age: 0 } : node;
+    if (mode === "move") delete src.children![nameOf(t)];
+    return join(dest, n);
+  });
+}
+
+function trashItems(targets: string[]): Trashed[] {
+  return targets.map((t) => {
+    const parent = dirNode(parentOf(t));
+    const node = parent.children![nameOf(t)];
+    if (!node) throw err("notFound", "No such file or directory (os error 2)");
+    delete parent.children![nameOf(t)];
+    trashStore.set(t, node);
+    return { original: t, inTrash: `/.Trash/${nameOf(t)}` };
+  });
+}
+
+function restoreItems(items: Trashed[]): void {
+  for (const it of items) {
+    const parent = dirNode(parentOf(it.original));
+    if (parent.children![nameOf(it.original)]) throw err("alreadyExists", `Something new is already at ${it.original}`);
+    const node = trashStore.get(it.original);
+    if (!node) throw err("notFound", `Can’t find ${it.original} in the Trash`);
+    parent.children![nameOf(it.original)] = node;
+    trashStore.delete(it.original);
+  }
+}
+
+function deleteForever(targets: string[]): void {
+  for (const t of targets) {
+    const parent = dirNode(parentOf(t));
+    if (!parent.children![nameOf(t)]) throw err("notFound", "No such file or directory (os error 2)");
+    delete parent.children![nameOf(t)];
+  }
+}
+
+/** Test hooks: simulate another app changing a folder, and read what was opened. */
+declare global {
+  interface Window { __mockfs?: { addExternal: (dir: string, name: string) => Promise<void>; log: typeof log } }
+}
+
 const drives: Drive[] = [
   { name: "Main drive", path: "/", total: 512 * 1024 * MB, available: 200 * 1024 * MB, removable: false },
   { name: "USB", path: "/Volumes/USB", total: 64 * 1024 * MB, available: 40 * 1024 * MB, removable: true },
@@ -112,10 +220,40 @@ export function installMockFs(): void {
         if (n.kind !== "dir") throw err("notADirectory", `“${s}” is a file, not a folder`);
         return clean;
       }
+      case "create_dir":
+        return create(a.parent, a.name, "dir");
+      case "create_file":
+        return create(a.parent, a.name, "doc");
+      case "rename_item":
+        return renameItem(a.path, a.newName);
+      case "transfer":
+        return transfer((args as { targets: string[] }).targets, a.dest, a.mode as "copy" | "move");
+      case "trash_items":
+        return trashItems((args as { targets: string[] }).targets);
+      case "restore_items":
+        return restoreItems((args as { items: Trashed[] }).items);
+      case "delete_permanently":
+        return deleteForever((args as { targets: string[] }).targets);
+      case "open_path":
+        log.opened.push(a.path);
+        return null;
+      case "reveal":
+        log.revealed.push(a.path);
+        return null;
+      case "watch_dir":
+      case "cancel_op":
+        return null;
       case "storage":
         return [...drives].sort((x, y) => y.path.length - x.path.length).find((d) => a.path.startsWith(d.path)) ?? null;
       default:
         throw err("io", `mock: unknown command ${cmd}`);
     }
-  });
+  }, { shouldMockEvents: true });
+  window.__mockfs = {
+    log,
+    addExternal: async (dir, name) => {
+      dirNode(dir).children![name] = { kind: "doc", size: 1024, age: 0 };
+      await emit("dir-changed", dir);
+    },
+  };
 }
