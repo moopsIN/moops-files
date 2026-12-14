@@ -9,6 +9,7 @@ pub const DEFAULT_SIZE: (f64, f64) = (1280.0, 820.0);
 pub const MIN_SIZE: (f64, f64) = (640.0, 480.0);
 /// Where the macOS traffic lights sit, in logical px from the window's top-left.
 /// Matches the toolbar's left slot in `src/styles/app.css` (.titlebar .lights).
+#[cfg(target_os = "macos")]
 pub const TRAFFIC_LIGHTS: (f64, f64) = (16.0, 24.0);
 
 pub fn create_main(app: &App) -> tauri::Result<()> {

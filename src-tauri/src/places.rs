@@ -57,11 +57,17 @@ fn well_known() -> Vec<Place> {
 
 /// Mount points worth showing in the sidebar (hides system volumes).
 pub fn is_user_drive(mount: &str) -> bool {
-    if cfg!(target_os = "macos") {
+    #[cfg(target_os = "macos")]
+    {
         mount == "/" || (mount.starts_with("/Volumes/") && !mount.starts_with("/Volumes/Recovery"))
-    } else if cfg!(windows) {
+    }
+    #[cfg(windows)]
+    {
+        let _ = mount;
         true
-    } else {
+    }
+    #[cfg(all(unix, not(target_os = "macos")))]
+    {
         mount == "/"
             || ["/media/", "/mnt/", "/run/media/"]
                 .iter()
