@@ -11,24 +11,7 @@
   },
   "app": {
     "withGlobalTauri": false,
-    "windows": [
-      {
-        "label": "main",
-        "title": "MoopsFiles",
-        "url": "prototype/index.html",
-        "width": 1280,
-        "height": 820,
-        "minWidth": 640,
-        "minHeight": 480,
-        "center": true,
-        "titleBarStyle": "Overlay",
-        "hiddenTitle": true,
-        "trafficLightPosition": {
-          "x": 16,
-          "y": 24
-        }
-      }
-    ],
+    "windows": [],
     "security": {
       "csp": null
     }
