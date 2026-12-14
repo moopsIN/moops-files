@@ -4,11 +4,20 @@ A file manager for macOS, Windows and Linux that keeps things simple and lets yo
 
 MoopsFiles looks the same on every platform. Its style is half neo-brutalist and half minimal: pastel bento cards, crisp outlines, small hard shadows and small, quick animations. It covers the everyday jobs (browse, open, cut, copy, paste, rename, trash) without the clutter.
 
-> **Status:** early design stage. This repo contains an interactive HTML prototype. Work on the desktop app (Rust + Tauri) has not started yet.
+> **Status:** Phase 0. The Tauri desktop app runs and opens the interactive prototype in a native window. Real file browsing arrives in Phase 2.
+
+## Run it
+
+As a desktop app (needs [Rust](https://rustup.rs), Node.js and the [Tauri prerequisites](https://tauri.app/start/prerequisites/)):
+
+```sh
+npm install
+npm run tauri dev
+```
+
+Or open [`prototype/index.html`](prototype/index.html) in any modern browser. Either way it uses sample files only and never touches your real file system.
 
 ## Try the prototype
-
-Open [`prototype/index.html`](prototype/index.html) in any modern browser. It needs no build step or installation. It uses sample files only and never touches your real file system.
 
 Things to try:
 
@@ -55,8 +64,18 @@ Later: tabs, drag and drop, previews and thumbnails, undo history, and zip/unzip
 ## Project layout
 
 ```
-prototype/
-  index.html    # single-file interactive design prototype
+prototype/index.html   # interactive design prototype (shown in the app window for now)
+src/                   # frontend (TypeScript): tokens, helpers, app shell from Phase 1
+src-tauri/             # Rust: window, and later file ops, clipboard, settings
+tests/e2e/             # Playwright UI tests (WebKit)
 ```
 
-The Tauri app (`src-tauri/` and `src/`) will be added once development starts.
+## Development
+
+| Command | What it does |
+|---|---|
+| `npm run tauri dev` | Run the desktop app with live reload |
+| `npm run check` | Rust lint + tests, typecheck, unit tests, UI tests |
+| `npm run tauri build` | Build installers for your OS |
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) for commit and testing rules.
