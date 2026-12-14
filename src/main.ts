@@ -1,6 +1,16 @@
-// App entry. Phase 1 mounts the real shell here.
 import "@fontsource-variable/archivo";
 import "./styles/tokens.css";
+import "./styles/app.css";
+import { currentOs, isTauri } from "./platform";
+import { mountShell } from "./ui/shell";
+import { createToaster } from "./ui/toast";
 
-const app = document.querySelector<HTMLDivElement>("#app");
-if (app) app.textContent = "MoopsFiles";
+const root = document.querySelector<HTMLDivElement>("#app")!;
+const toasts = document.querySelector<HTMLDivElement>("#toasts")!;
+const toaster = createToaster(toasts);
+
+mountShell(
+  root,
+  { os: currentOs(), tauri: isTauri(), toast: (m) => toaster.show(m) },
+  { view: "grid", size: 88 },
+);
