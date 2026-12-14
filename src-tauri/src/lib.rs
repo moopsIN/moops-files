@@ -1,7 +1,10 @@
+mod bin_ops;
 mod commands;
 mod error;
 mod fs_ops;
+mod ops;
 mod places;
+mod watcher;
 mod window;
 
 /// App name shown in logs and, later, in About.
@@ -17,7 +20,20 @@ pub fn run() {
             commands::resolve_dir,
             commands::get_places,
             commands::storage,
+            commands::create_dir,
+            commands::create_file,
+            commands::rename_item,
+            commands::delete_permanently,
+            commands::trash_items,
+            commands::restore_items,
+            commands::open_path,
+            commands::reveal,
+            commands::watch_dir,
+            commands::transfer,
+            commands::cancel_op,
         ])
+        .manage(commands::Ops::default())
+        .manage(watcher::FolderWatcher::default())
         .setup(|app| {
             window::create_main(app)?;
             Ok(())

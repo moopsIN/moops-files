@@ -40,3 +40,143 @@ pub async fn get_places() -> AppResult<Places> {
 pub async fn storage(path: String) -> AppResult<Option<Drive>> {
     blocking(move || Ok(places::storage_for(&PathBuf::from(path)))).await
 }
+
+// ---------- Phase 3: changing files ----------
+
+use crate::bin_ops::{self, Trashed};
+use crate::ops::{self, Mode};
+use crate::watcher::FolderWatcher;
+use serde::Serialize;
+use std::collections::HashMap;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
+use tauri::{AppHandle, Emitter, State};
+
+fn paths(v: Vec<String>) -> Vec<PathBuf> {
+    v.into_iter().map(PathBuf::from).collect()
+}
+fn strings(v: Vec<PathBuf>) -> Vec<String> {
+    v.into_iter()
+        .map(|p| p.to_string_lossy().into_owned())
+        .collect()
+}
+
+#[tauri::command]
+pub async fn create_dir(parent: String, name: String) -> AppResult<String> {
+    blocking(move || {
+        ops::create_dir(&PathBuf::from(parent), &name).map(|p| p.to_string_lossy().into_owned())
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn create_file(parent: String, name: String) -> AppResult<String> {
+    blocking(move || {
+        ops::create_file(&PathBuf::from(parent), &name).map(|p| p.to_string_lossy().into_owned())
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn rename_item(path: String, new_name: String) -> AppResult<String> {
+    blocking(move || {
+        ops::rename(&PathBuf::from(path), &new_name).map(|p| p.to_string_lossy().into_owned())
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn delete_permanently(paths_: Vec<String>) -> AppResult<()> {
+    blocking(move || ops::delete_permanently(&paths(paths_))).await
+}
+
+#[tauri::command]
+pub async fn trash_items(paths_: Vec<String>) -> AppResult<Vec<Trashed>> {
+    blocking(move || bin_ops::trash_items(&paths(paths_))).await
+}
+
+#[tauri::command]
+pub async fn restore_items(items: Vec<Trashed>) -> AppResult<()> {
+    blocking(move || bin_ops::restore(&items)).await
+}
+
+#[tauri::command]
+pub fn open_path(path: String) -> AppResult<()> {
+    tauri_plugin_opener::open_path(&path, None::<&str>)
+        .map_err(|e| AppError::new(ErrorKind::Io, format!("Couldn’t open it: {e}")))
+}
+
+#[tauri::command]
+pub fn reveal(path: String) -> AppResult<()> {
+    tauri_plugin_opener::reveal_item_in_dir(&path)
+        .map_err(|e| AppError::new(ErrorKind::Io, e.to_string()))
+}
+
+#[tauri::command]
+pub fn watch_dir(app: AppHandle, watcher: State<'_, FolderWatcher>, path: String) -> AppResult<()> {
+    watcher
+        .watch(&app, &PathBuf::from(path))
+        .map_err(|e| AppError::new(ErrorKind::Io, e.to_string()))
+}
+
+/// Running copy/move operations, by id, so the UI can cancel them.
+#[derive(Default)]
+pub struct Ops(Mutex<HashMap<u32, Arc<AtomicBool>>>);
+
+#[derive(Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct OpProgress {
+    id: u32,
+    done: u64,
+    total: u64,
+    name: String,
+}
+
+pub const PROGRESS_EVENT: &str = "op-progress";
+
+#[tauri::command]
+pub async fn transfer(
+    app: AppHandle,
+    ops_state: State<'_, Ops>,
+    id: u32,
+    paths_: Vec<String>,
+    dest: String,
+    mode: Mode,
+) -> AppResult<Vec<String>> {
+    let flag = Arc::new(AtomicBool::new(false));
+    ops_state.0.lock().unwrap().insert(id, flag.clone());
+    let res = blocking({
+        let flag = flag.clone();
+        move || {
+            let mut report = |done: u64, total: u64, name: &str| {
+                let _ = app.emit(
+                    PROGRESS_EVENT,
+                    OpProgress {
+                        id,
+                        done,
+                        total,
+                        name: name.to_string(),
+                    },
+                );
+            };
+            ops::transfer(
+                &paths(paths_),
+                &PathBuf::from(dest),
+                mode,
+                &flag,
+                &mut report,
+            )
+            .map(strings)
+        }
+    })
+    .await;
+    ops_state.0.lock().unwrap().remove(&id);
+    res
+}
+
+#[tauri::command]
+pub fn cancel_op(ops_state: State<'_, Ops>, id: u32) {
+    if let Some(f) = ops_state.0.lock().unwrap().get(&id) {
+        f.store(true, Ordering::Relaxed);
+    }
+}
