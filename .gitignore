@@ -18,3 +18,6 @@ dist/
 # Env
 .env
 .env.*
+
+# Planning & PM docs (local only)
+docs/
