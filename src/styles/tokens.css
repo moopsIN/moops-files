@@ -12,7 +12,8 @@
   --acc: #ff5d8f;    /* accent */
   --fold: #ffd166;   /* folder fill */
   --r: 14px;         /* corner radius */
-  --d: 3px;          /* hard shadow offset */
+  --d: 1.5px;        /* hard shadow offset (cards) */
+  --ds: calc(var(--d) * 0.67); /* control shadow offset */
 
   /* Fixed */
   --bw: 2px;
