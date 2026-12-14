@@ -158,6 +158,21 @@ input[type="range"]:hover::-webkit-slider-thumb { transform: scale(1.15); }
 @container (max-width: 520px) { .files.list { --cols: minmax(0, 1fr) 84px; } .list .k, .list .dt, .lh .k, .lh .dt { display: none; } }
 .stat { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 4px 12px; padding: 7px 14px; border-top: 1px solid var(--hair); color: var(--mute); font-size: 13px; }
 
+.pathin { flex: 1; min-height: 36px; padding: 0 10px; font-size: 14px; border: var(--bw) solid var(--line); border-radius: calc(var(--r) * 0.6); background: var(--field); outline: 0; box-shadow: var(--ds) var(--ds) 0 var(--sh); }
+.bar select { min-height: 40px; padding: 0 8px; border: var(--bw) solid var(--line); border-radius: calc(var(--r) * 0.7); background: var(--field); box-shadow: var(--ds) var(--ds) 0 var(--sh); font-size: 14px; font-weight: 700; cursor: pointer; }
+.lh button { border: 0; background: none; text-align: left; padding: 4px 0; font: inherit; color: inherit; cursor: pointer; }
+.lh button:hover { text-decoration: underline 2px var(--acc); }
+.lh .on::after { content: " ↑"; } .lh .on.desc::after { content: " ↓"; }
+.it.hid { opacity: 0.6; }
+.empty { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 8px; padding: 20px; text-align: center; }
+.empty .ic { --sz: 110px; animation: float 3s ease-in-out infinite; }
+.empty b { font-size: 19px; font-weight: 800; }
+.mut { font-size: 14px; color: var(--mute); max-width: 36ch; }
+@keyframes float { 50% { transform: translateY(-8px) rotate(-3deg); } }
+.stk { position: relative; width: 96px; height: 92px; }
+.stk span { position: absolute; inset: 0; transform: rotate(calc((var(--k) - 1) * 10deg)) translateX(calc((var(--k) - 1) * 14px)); }
+.stk svg { width: 100%; height: 100%; overflow: visible; }
+
 /* ---------- info column ---------- */
 .prev {
   height: 140px; display: grid; place-items: center; margin-bottom: 12px; overflow: hidden;
@@ -168,7 +183,7 @@ input[type="range"]:hover::-webkit-slider-thumb { transform: scale(1.15); }
 .ttl { font-size: 18px; font-weight: 800; line-height: 1.15; overflow-wrap: anywhere; margin-bottom: 8px; }
 dl { display: flex; flex-direction: column; gap: 3px; }
 dl div { display: flex; justify-content: space-between; gap: 10px; font-size: 14px; border-bottom: 1px solid var(--hair); padding: 4px 0; }
-dt { color: var(--mute); } dd { font-weight: 600; text-align: right; }
+dt { color: var(--mute); } dd { font-weight: 600; text-align: right; overflow-wrap: anywhere; }
 .big { font-size: 30px; font-weight: 800; line-height: 1.05; letter-spacing: -0.02em; }
 .big small { display: block; font-size: 14px; font-weight: 500; color: var(--mute); letter-spacing: 0; margin: 2px 0 10px; }
 .meter { display: flex; height: 16px; border: var(--bw) solid var(--line); border-radius: 99px; overflow: hidden; background: var(--field); }

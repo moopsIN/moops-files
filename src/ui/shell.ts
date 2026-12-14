@@ -1,23 +1,13 @@
-// App shell: title bar, sidebar, files card, info column. Static content until Phase 2.
+// App frame: title bar, sidebar, files card and info column containers, plus the
+// window-level behaviour (info popover, collapsed search, window buttons).
+// Content is filled in by app.ts.
 import type { Os } from "../platform";
-import { binIcon, esc, fileIcon, folderIcon, KINDS, UI } from "./icons";
-import { SAMPLE_FILES, SAMPLE_PATH, SAMPLE_PINS, SAMPLE_PLACES } from "./sample";
+import { UI } from "./icons";
 import { bindWinctl, winctlHtml } from "./winctl";
 
 export type View = "grid" | "list" | "compact";
 
-export interface ShellOptions {
-  os: Os;
-  tauri: boolean;
-  toast: (msg: string) => void;
-}
-
-export interface ShellState {
-  view: View;
-  size: number;
-}
-
-const VIEWS: { v: View; label: string }[] = [
+export const VIEWS: { v: View; label: string }[] = [
   { v: "grid", label: "Grid view" },
   { v: "list", label: "List view" },
   { v: "compact", label: "Compact view" },
@@ -27,7 +17,7 @@ function titlebarHtml(os: Os): string {
   return `<header class="titlebar" data-tauri-drag-region>
     ${os === "mac" ? `<span class="lights" aria-hidden="true" data-tauri-drag-region><i></i><i></i><i></i></span>` : ""}
     <div class="brand" data-tauri-drag-region><span class="logo" aria-hidden="true">M</span><span class="brand-name" data-tauri-drag-region>MoopsFiles</span></div>
-    <label class="search">${UI.search}<input id="q" type="search" placeholder="Search this folder" autocomplete="off" aria-label="Search this folder"></label>
+    <label class="search">${UI.search}<input id="q" type="search" placeholder="Search this folder" autocomplete="off" spellcheck="false" aria-label="Search this folder"></label>
     <button class="btn search-btn" id="search-btn" aria-label="Search">${UI.search}</button>
     <div class="seg" role="group" aria-label="View">${VIEWS.map(
       ({ v, label }) => `<button data-view="${v}" title="${label}" aria-label="${label}">${UI[v]}</button>`,
@@ -40,116 +30,51 @@ function titlebarHtml(os: Os): string {
   </header>`;
 }
 
-function sidebarHtml(): string {
-  const place = (p: (typeof SAMPLE_PLACES)[number], i: number) =>
-    `<button class="${i === 1 ? "on" : ""}" title="${esc(p.label)}">${p.trash ? binIcon : folderIcon(p.fill)}<span>${esc(p.label)}</span><em>${p.count}</em></button>`;
-  return `<nav class="card side" aria-label="Places">
-    <h2>Places</h2>
-    <div class="nav">${SAMPLE_PLACES.map(place).join("")}</div>
-    <div class="sub">Pinned</div>
-    <div class="nav">${SAMPLE_PINS.map((n) => `<button title="${esc(n)}">${folderIcon("var(--acc)")}<span>${esc(n)}</span></button>`).join("")}</div>
-  </nav>`;
-}
-
-function filesHtml(): string {
-  return `<main class="card files-card">
+const frameHtml = (os: Os) =>
+  titlebarHtml(os) +
+  `<nav class="card side" id="side" aria-label="Places">
+    <h2>Places</h2><div class="nav" id="places"></div>
+    <div class="sub">Drives</div><div class="nav" id="drives"></div>
+  </nav>
+  <main class="card files-card">
     <div class="bar">
-      <button class="btn" disabled aria-label="Back">${UI.back}</button>
-      <button class="btn" disabled aria-label="Forward">${UI.fwd}</button>
-      <button class="btn" aria-label="Up one folder">${UI.up}</button>
-      <nav class="crumbs" aria-label="Path">${SAMPLE_PATH.map((p) => `<button class="crumb">${esc(p)}</button>`).join("<span aria-hidden=\"true\">/</span>")}</nav>
-      <button class="btn" style="--b:var(--p4)">+ Folder</button>
+      <button class="btn" id="bk" aria-label="Back" title="Back">${UI.back}</button>
+      <button class="btn" id="fw" aria-label="Forward" title="Forward">${UI.fwd}</button>
+      <button class="btn" id="up" aria-label="Up one folder" title="Up one folder">${UI.up}</button>
+      <nav class="crumbs" id="crumbs" aria-label="Path" title="Double-click to type a path"></nav>
+      <input class="pathin" id="pathin" aria-label="Go to folder" spellcheck="false" autocomplete="off" hidden>
+      <select id="sort" aria-label="Sort by"><option value="name">Name</option><option value="date">Modified</option><option value="size">Size</option><option value="kind">Kind</option></select>
+      <button class="btn" id="hid" aria-pressed="false" title="Show hidden files" aria-label="Show hidden files">${UI.eye}</button>
     </div>
-    <div class="fwrap"><div class="files" id="files" tabindex="0" aria-label="Files"></div></div>
-    <footer class="stat"><span>${SAMPLE_FILES.length} items · 1 selected</span><span>Sample files · real folders arrive in Phase 2</span></footer>
-  </main>`;
-}
-
-function infoHtml(): string {
-  const sel = SAMPLE_FILES.find((f) => f.name === "screenshot-0412.png")!;
-  return `<aside class="info" id="info" aria-label="Details">
-    <section class="card">
-      <h2>Selection</h2>
-      <div class="prev"><span class="ic">${fileIcon(sel.kind)}</span></div>
-      <div class="ttl">${esc(sel.name)}</div>
-      <dl>
-        <div><dt>Kind</dt><dd>${KINDS[sel.kind].label}</dd></div>
-        <div><dt>Size</dt><dd>${esc(sel.size)}</dd></div>
-        <div><dt>Modified</dt><dd>${esc(sel.modified)}</dd></div>
-      </dl>
-    </section>
-    <section class="card">
-      <h2>Storage <span class="pill">Main drive</span></h2>
-      <div class="big">312 GB<small>of 512 GB used · 200 GB free</small></div>
-      <div class="meter"><i style="width:19%;background:var(--p1)"></i><i style="width:17%;background:var(--p5)"></i><i style="width:14%;background:var(--p4)"></i><i style="width:7%;background:var(--p3)"></i><i style="width:4%;background:var(--acc)"></i></div>
-      <p class="note">Sample figures</p>
-    </section>
+    <div class="fwrap"><div class="files grid" id="files" tabindex="0" aria-label="Files"></div></div>
+    <footer class="stat"><span id="st"></span><span id="st2"></span></footer>
+  </main>
+  <aside class="info" id="info" aria-label="Details">
+    <section class="card" id="selc"></section>
+    <section class="card" id="storec"></section>
   </aside>`;
+
+export interface Frame {
+  root: HTMLElement;
+  $: <T extends HTMLElement = HTMLElement>(sel: string) => T;
+  toggleInfo: (force?: boolean) => void;
 }
 
-function filesItemsHtml(view: View): string {
-  const head = view === "list" ? `<div class="lh"><span>Name</span><span class="k">Kind</span><span class="sz">Size</span><span class="dt">Modified</span></div>` : "";
-  return head + SAMPLE_FILES.map(
-    (f, i) => `<div class="it${f.name === "screenshot-0412.png" ? " sel" : ""}" style="--i:${i}" data-n="${esc(f.name)}">
-      <span class="hd"><span class="ic">${fileIcon(f.kind)}</span><span class="nm">${esc(f.name)}</span></span>
-      <span class="k">${KINDS[f.kind].label}</span><span class="sz">${esc(f.size)}</span><span class="dt">${esc(f.modified)}</span>
-    </div>`,
-  ).join("");
-}
+export function mountFrame(root: HTMLElement, os: Os, tauri: boolean): Frame {
+  root.className = `app${tauri ? " tauri" : ""}`;
+  root.dataset.os = os;
+  root.innerHTML = frameHtml(os);
+  const $ = <T extends HTMLElement = HTMLElement>(s: string) => root.querySelector<T>(s)!;
 
-export function mountShell(root: HTMLElement, opts: ShellOptions, state: ShellState): void {
-  root.className = `app${opts.tauri ? " tauri" : ""}`;
-  root.dataset.os = opts.os;
-  root.innerHTML = titlebarHtml(opts.os) + sidebarHtml() + filesHtml() + infoHtml();
-
-  const $ = <T extends Element>(s: string) => root.querySelector<T>(s)!;
-  const files = $<HTMLElement>("#files");
-  const sz = $<HTMLInputElement>("#sz");
-  const szv = $<HTMLOutputElement>("#szv");
-
-  const setView = (v: View, animate = true) => {
-    state.view = v;
-    files.className = `files ${v}${animate ? " enter" : ""}`;
-    files.innerHTML = filesItemsHtml(v);
-    root.querySelectorAll<HTMLElement>("[data-view]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.view === v)));
-    if (animate) setTimeout(() => files.classList.remove("enter"), 900);
-  };
-  const setSize = (n: number) => {
-    state.size = Math.max(40, Math.min(160, n));
-    document.documentElement.style.setProperty("--sz", `${state.size}px`);
-    sz.value = String(state.size);
-    szv.textContent = `${state.size}px`;
-  };
-
-  root.addEventListener("click", (e) => {
-    const t = e.target as Element;
-    const view = t.closest<HTMLElement>("[data-view]");
-    if (view) setView(view.dataset.view as View);
-    if (t.closest("#info-btn")) toggleInfo();
-    if (t.closest("#search-btn")) {
-      root.classList.toggle("searching");
-      if (root.classList.contains("searching")) $<HTMLInputElement>("#q").focus();
-    }
-    if (t.closest("#theme-btn")) opts.toast("Theme panel arrives in Phase 5");
-  });
-  sz.addEventListener("input", () => setSize(Number(sz.value)));
-
-  const infoBtn = $<HTMLElement>("#info-btn");
+  const infoBtn = $("#info-btn");
   const toggleInfo = (force?: boolean) => {
     const open = root.classList.toggle("info-open", force);
     infoBtn.setAttribute("aria-expanded", String(open));
   };
-  document.addEventListener("keydown", (e) => {
-    if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "i") {
-      e.preventDefault();
-      toggleInfo();
-    } else if (e.key === "Escape") {
-      toggleInfo(false);
-      root.classList.remove("searching");
-    }
+  infoBtn.addEventListener("click", () => toggleInfo());
+  $("#search-btn").addEventListener("click", () => {
+    if (root.classList.toggle("searching")) $<HTMLInputElement>("#q").focus();
   });
-
-  if (opts.os !== "mac") bindWinctl(root);
-  setSize(state.size);
-  setView(state.view);
+  if (os !== "mac") bindWinctl(root);
+  return { root, $, toggleInfo };
 }

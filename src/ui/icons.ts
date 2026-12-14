@@ -48,6 +48,7 @@ export const UI = {
   min: ui('<path d="M6 12h12"/>'),
   max: ui('<rect x="6" y="6" width="12" height="12" rx="1.5"/>'),
   close: ui('<path d="M7 7l10 10M17 7 7 17"/>'),
+  eye: ui('<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>', ' stroke-width="2.2"'),
 };
 
 /** Escape text for HTML. Use for every value that isn't a fixed string. */

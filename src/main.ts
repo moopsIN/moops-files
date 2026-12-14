@@ -1,16 +1,21 @@
 import "@fontsource-variable/archivo";
 import "./styles/tokens.css";
 import "./styles/app.css";
+import { startApp } from "./app";
 import { currentOs, isTauri } from "./platform";
-import { mountShell } from "./ui/shell";
+import { mountFrame } from "./ui/shell";
 import { createToaster } from "./ui/toast";
 
-const root = document.querySelector<HTMLDivElement>("#app")!;
-const toasts = document.querySelector<HTMLDivElement>("#toasts")!;
-const toaster = createToaster(toasts);
+async function boot() {
+  const tauri = isTauri(); // decide before any IPC mock is installed
+  if (!tauri && import.meta.env.DEV) {
+    const { installMockFs } = await import("./dev/mockfs");
+    installMockFs();
+  }
+  const os = currentOs();
+  const toaster = createToaster(document.querySelector<HTMLDivElement>("#toasts")!);
+  const frame = mountFrame(document.querySelector<HTMLDivElement>("#app")!, os, tauri);
+  startApp(frame, os, (m) => toaster.show(m));
+}
 
-mountShell(
-  root,
-  { os: currentOs(), tauri: isTauri(), toast: (m) => toaster.show(m) },
-  { view: "grid", size: 88 },
-);
+void boot();

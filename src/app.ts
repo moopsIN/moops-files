@@ -1,0 +1,382 @@
+// App controller: state, rendering and input for browsing folders.
+import { api, asAppError, friendlyError, type AppError, type Entry, type Places } from "./api";
+import {
+  clickSelect, crumbs, emptySelection, filterEntries, formatDate, formatSize, moveSelection,
+  parentPath, pruneSelection, selectAll, sortEntries, type Selection, type SortKey,
+} from "./logic";
+import type { Os } from "./platform";
+import { getFolderView, setFolderView } from "./prefs";
+import { driveIcon, esc, fileIcon, folderIcon, KINDS } from "./ui/icons";
+import type { Frame, View } from "./ui/shell";
+
+const PLACE_FILLS: Record<string, string> = {
+  home: "var(--p1)", desktop: "var(--p2)", documents: "var(--p3)", downloads: "var(--p4)", pictures: "var(--p5)", music: "var(--p1)",
+};
+const FIRST_CHUNK = 300; // items rendered at once; the rest stream in per frame
+const CHUNK = 800;
+
+interface State {
+  os: Os;
+  places: Places | null;
+  path: string;
+  entries: Entry[];
+  visible: Entry[];
+  error: AppError | null;
+  sel: Selection;
+  view: View;
+  size: number;
+  sort: SortKey;
+  dir: 1 | -1;
+  hidden: boolean;
+  q: string;
+  back: string[];
+  fwd: string[];
+}
+
+export function startApp(frame: Frame, os: Os, toast: (m: string) => void): void {
+  const { $, root } = frame;
+  const files = $("#files");
+  const S: State = {
+    os, places: null, path: "", entries: [], visible: [], error: null, sel: emptySelection(),
+    view: "grid", size: 88, sort: "name", dir: 1, hidden: false, q: "", back: [], fwd: [],
+  };
+  const byPath = new Map<string, Entry>();
+  let renderToken = 0;
+  let infoToken = 0;
+  let storagePath = "";
+  let navToken = 0;
+
+  // ---------- navigation ----------
+  async function navigate(path: string, how: "push" | "back" | "fwd" | "none" = "push") {
+    const token = ++navToken;
+    let entries: Entry[] = [];
+    let error: AppError | null = null;
+    try {
+      entries = await api.listDir(path);
+    } catch (e) {
+      error = asAppError(e);
+      if (error.kind === "notFound" || error.kind === "notADirectory" || error.kind === "invalidPath") {
+        toast(friendlyError(error));
+        return;
+      }
+    }
+    if (token !== navToken) return; // a newer navigation won
+    if (S.path && S.path !== path) {
+      if (how === "push") { S.back.push(S.path); S.fwd = []; }
+      else if (how === "back") S.fwd.push(S.path);
+      else if (how === "fwd") S.back.push(S.path);
+    }
+    S.path = path;
+    S.entries = entries;
+    S.error = error;
+    S.sel = emptySelection();
+    S.q = "";
+    $<HTMLInputElement>("#q").value = "";
+    root.classList.remove("searching");
+    const fv = getFolderView(path);
+    S.view = fv.view;
+    applySize(fv.size);
+    refresh(true);
+    files.focus({ preventScroll: true });
+    updateStorage();
+  }
+
+  async function reload() {
+    try {
+      S.entries = await api.listDir(S.path);
+      S.error = null;
+    } catch (e) {
+      S.error = asAppError(e);
+      S.entries = [];
+    }
+    refresh(false);
+  }
+
+  const goBack = () => { const p = S.back.pop(); if (p) void navigate(p, "back"); };
+  const goFwd = () => { const p = S.fwd.pop(); if (p) void navigate(p, "fwd"); };
+  const goUp = () => { const p = parentPath(S.path, S.os); if (p) void navigate(p); };
+
+  function open(e: Entry) {
+    if (e.kind === "dir") void navigate(e.path);
+    else toast("Opening files arrives in Phase 3");
+  }
+
+  // ---------- derived + render ----------
+  function refresh(enter: boolean) {
+    S.visible = sortEntries(filterEntries(S.entries, { hidden: S.hidden, query: S.q }), S.sort, S.dir);
+    byPath.clear();
+    S.visible.forEach((e) => byPath.set(e.path, e));
+    S.sel = pruneSelection(S.sel, S.visible.map((e) => e.path));
+    renderSidebar();
+    renderBar();
+    renderFiles(enter);
+    renderSelection();
+  }
+
+  function renderSidebar() {
+    const p = S.places;
+    if (!p) return;
+    $("#places").innerHTML = p.places.map((pl) =>
+      `<button data-go="${esc(pl.path)}" class="${S.path === pl.path ? "on" : ""}" title="${esc(pl.path)}">${folderIcon(PLACE_FILLS[pl.id] ?? "var(--p2)")}<span>${esc(pl.label)}</span></button>`,
+    ).join("");
+    $("#drives").innerHTML = p.drives.map((d) =>
+      `<button data-go="${esc(d.path)}" class="${S.path === d.path ? "on" : ""}" title="${esc(d.path)}">${driveIcon}<span>${esc(d.name)}</span><em>${esc(formatSize(d.available))}</em></button>`,
+    ).join("");
+  }
+
+  function renderBar() {
+    const home = S.places?.home ?? "";
+    $("#crumbs").innerHTML = crumbs(S.path, home, S.os)
+      .map((c) => `<button class="crumb" data-go="${esc(c.path)}">${esc(c.label)}</button>`)
+      .join('<span aria-hidden="true">/</span>');
+    $<HTMLButtonElement>("#bk").disabled = !S.back.length;
+    $<HTMLButtonElement>("#fw").disabled = !S.fwd.length;
+    $<HTMLButtonElement>("#up").disabled = !parentPath(S.path, S.os);
+    $<HTMLSelectElement>("#sort").value = S.sort;
+    $("#hid").setAttribute("aria-pressed", String(S.hidden));
+    root.querySelectorAll<HTMLElement>("[data-view]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.view === S.view)));
+  }
+
+  const itemHtml = (e: Entry, i: number) =>
+    `<div class="it${S.sel.set.has(e.path) ? " sel" : ""}${e.hidden ? " hid" : ""}" data-p="${esc(e.path)}" style="--i:${Math.min(i, 30)}">` +
+    `<span class="hd"><span class="ic">${fileIcon(e.kind)}</span><span class="nm">${esc(e.name)}</span></span>` +
+    `<span class="k">${KINDS[e.kind].label}</span><span class="sz">${e.kind === "dir" ? "—" : formatSize(e.size)}</span><span class="dt">${formatDate(e.modified)}</span></div>`;
+
+  function renderFiles(enter: boolean) {
+    const token = ++renderToken;
+    const list = S.visible;
+    const big = list.length > FIRST_CHUNK;
+    files.className = `files ${S.view}${enter && !big ? " enter" : ""}${big ? " big" : ""}`;
+    if (enter && !big) setTimeout(() => token === renderToken && files.classList.remove("enter"), 900);
+    if (enter) files.scrollTop = 0;
+
+    if (S.error) {
+      files.innerHTML = emptyHtml("Can’t open this folder", friendlyError(S.error));
+    } else if (!list.length) {
+      files.innerHTML = S.q
+        ? emptyHtml(`Nothing matches “${esc(S.q)}”`, "Try another word.")
+        : emptyHtml("This folder is empty", S.entries.length ? "Only hidden files here. Press the eye to show them." : "");
+    } else {
+      const cls = (k: SortKey) => (S.sort === k ? ` on${S.dir < 0 ? " desc" : ""}` : "");
+      const head = S.view === "list"
+        ? `<div class="lh"><button data-sort="name" class="${cls("name")}">Name</button><button data-sort="kind" class="k${cls("kind")}">Kind</button><button data-sort="size" class="sz${cls("size")}">Size</button><button data-sort="date" class="dt${cls("date")}">Modified</button></div>`
+        : "";
+      files.innerHTML = head + list.slice(0, FIRST_CHUNK).map(itemHtml).join("");
+      let at = FIRST_CHUNK;
+      const more = () => {
+        if (token !== renderToken || at >= list.length) return;
+        files.insertAdjacentHTML("beforeend", list.slice(at, at + CHUNK).map((e, i) => itemHtml(e, at + i)).join(""));
+        at += CHUNK;
+        requestAnimationFrame(more);
+      };
+      if (big) requestAnimationFrame(more);
+    }
+    renderStatus();
+  }
+
+  const emptyHtml = (title: string, sub: string) =>
+    `<div class="empty"><span class="ic">${folderIcon()}</span><b>${title}</b><span class="mut">${esc(sub)}</span></div>`;
+
+  function renderStatus() {
+    const hiddenCount = S.hidden ? 0 : S.entries.filter((e) => e.hidden).length;
+    const n = S.visible.length;
+    $("#st").textContent =
+      `${n} ${n === 1 ? "item" : "items"}` +
+      (S.sel.set.size ? ` · ${S.sel.set.size} selected` : "") +
+      (hiddenCount ? ` · ${hiddenCount} hidden` : "");
+    $("#st2").textContent = S.q ? `Matches for “${S.q}”` : "";
+  }
+
+  function syncSelection() {
+    files.querySelectorAll<HTMLElement>(".it").forEach((el) => el.classList.toggle("sel", S.sel.set.has(el.dataset.p!)));
+    renderStatus();
+    renderSelection();
+  }
+
+  function renderSelection() {
+    const c = $("#selc");
+    const token = ++infoToken;
+    const sel = [...S.sel.set].map((p) => byPath.get(p)).filter((e): e is Entry => !!e);
+    const row = (k: string, v: string) => `<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`;
+    if (sel.length === 1) {
+      const e = sel[0];
+      c.innerHTML = `<h2>Selection</h2><div class="prev"><span class="ic">${fileIcon(e.kind)}</span></div>
+        <div class="ttl">${esc(e.name)}</div>
+        <dl>${row("Kind", KINDS[e.kind].label + (e.isSymlink ? " (link)" : ""))}${row("Size", e.kind === "dir" ? "…" : formatSize(e.size))}${row("Modified", formatDate(e.modified))}</dl>`;
+      if (e.kind === "dir") {
+        api.countItems(e.path).then(
+          (n) => { if (token === infoToken) c.querySelectorAll("dd")[1].textContent = `${n} ${n === 1 ? "item" : "items"}`; },
+          () => { if (token === infoToken) c.querySelectorAll("dd")[1].textContent = "—"; },
+        );
+      }
+    } else if (sel.length > 1) {
+      const total = sel.reduce((a, e) => a + e.size, 0);
+      const folders = sel.filter((e) => e.kind === "dir").length;
+      c.innerHTML = `<h2>Selection</h2><div class="prev"><div class="stk">${sel.slice(0, 3).map((e, i) => `<span style="--k:${i}">${fileIcon(e.kind)}</span>`).join("")}</div></div>
+        <div class="ttl">${sel.length} items selected</div>
+        <dl>${row("Files size", formatSize(total))}${row("Folders", String(folders))}</dl>`;
+    } else {
+      const name = crumbs(S.path, S.places?.home ?? "", S.os).at(-1)?.label ?? S.path;
+      const files = S.visible.filter((e) => e.kind !== "dir");
+      c.innerHTML = `<h2>This folder</h2><div class="prev"><span class="ic">${folderIcon()}</span></div>
+        <div class="ttl">${esc(name)}</div>
+        <dl>${row("Items", String(S.visible.length))}${row("Files size", formatSize(files.reduce((a, e) => a + e.size, 0)))}${row("Where", S.path)}</dl>`;
+    }
+  }
+
+  async function updateStorage() {
+    const d = await api.storage(S.path).catch(() => null);
+    const c = $("#storec");
+    if (!d) { c.innerHTML = `<h2>Storage</h2><p class="mut">No drive information.</p>`; storagePath = ""; return; }
+    if (d.path === storagePath) return;
+    storagePath = d.path;
+    const used = d.total - d.available;
+    const pct = d.total ? Math.round((used / d.total) * 100) : 0;
+    c.innerHTML = `<h2>Storage <span class="pill">${esc(d.name)}</span></h2>
+      <div class="big">${esc(formatSize(used))}<small>of ${esc(formatSize(d.total))} used · ${esc(formatSize(d.available))} free</small></div>
+      <div class="meter" role="meter" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100" aria-label="Used space"><i style="width:${pct}%;background:${pct > 90 ? "var(--acc)" : "var(--p5)"}"></i></div>
+      <p class="note">${pct}% full</p>`;
+  }
+
+  // ---------- view + size ----------
+  function applySize(n: number) {
+    S.size = Math.max(40, Math.min(160, n));
+    document.documentElement.style.setProperty("--sz", `${S.size}px`);
+    $<HTMLInputElement>("#sz").value = String(S.size);
+    $("#szv").textContent = `${S.size}px`;
+  }
+  const saveView = () => setFolderView(S.path, { view: S.view, size: S.size });
+  function setView(v: View) { S.view = v; saveView(); renderBar(); renderFiles(true); }
+  function setSize(n: number) { applySize(n); saveView(); }
+
+  // ---------- path editing ----------
+  const pathin = $<HTMLInputElement>("#pathin");
+  function editPath() {
+    $("#crumbs").hidden = true;
+    pathin.hidden = false;
+    pathin.value = S.path;
+    pathin.focus();
+    pathin.select();
+  }
+  function endEditPath() { pathin.hidden = true; $("#crumbs").hidden = false; }
+  pathin.addEventListener("keydown", async (e) => {
+    e.stopPropagation();
+    if (e.key === "Escape") { endEditPath(); files.focus(); }
+    if (e.key === "Enter") {
+      try {
+        const p = await api.resolveDir(pathin.value);
+        endEditPath();
+        await navigate(p);
+      } catch (err) {
+        toast(asAppError(err).message);
+      }
+    }
+  });
+  pathin.addEventListener("blur", endEditPath);
+
+  // ---------- events ----------
+  root.addEventListener("click", (e) => {
+    const t = e.target as Element;
+    const go = t.closest<HTMLElement>("[data-go]");
+    if (go) { void navigate(go.dataset.go!); return; }
+    const view = t.closest<HTMLElement>("[data-view]");
+    if (view) setView(view.dataset.view as View);
+    const sortBtn = t.closest<HTMLElement>("[data-sort]");
+    if (sortBtn) {
+      const k = sortBtn.dataset.sort as SortKey;
+      S.dir = S.sort === k ? (-S.dir as 1 | -1) : 1;
+      S.sort = k;
+      refresh(false);
+    }
+    if (t.closest("#bk")) goBack();
+    if (t.closest("#fw")) goFwd();
+    if (t.closest("#up")) goUp();
+    if (t.closest("#hid")) toggleHidden();
+    if (t.closest("#theme-btn")) toast("Theme panel arrives in Phase 5");
+  });
+  $("#crumbs").addEventListener("dblclick", editPath);
+
+  files.addEventListener("click", (e) => {
+    const el = (e.target as Element).closest<HTMLElement>(".it");
+    if (!el) {
+      if (!(e.target as Element).closest(".lh")) { S.sel = emptySelection(); syncSelection(); }
+      return;
+    }
+    S.sel = clickSelect(S.sel, S.visible.map((x) => x.path), el.dataset.p!, { toggle: e.metaKey || e.ctrlKey, range: e.shiftKey });
+    syncSelection();
+  });
+  files.addEventListener("dblclick", (e) => {
+    const el = (e.target as Element).closest<HTMLElement>(".it");
+    const entry = el && byPath.get(el.dataset.p!);
+    if (entry) open(entry);
+  });
+
+  $<HTMLInputElement>("#q").addEventListener("input", (e) => {
+    S.q = (e.target as HTMLInputElement).value;
+    refresh(false);
+  });
+  $<HTMLInputElement>("#q").addEventListener("keydown", (e) => {
+    if (e.key === "Escape") { (e.target as HTMLInputElement).value = ""; S.q = ""; refresh(false); files.focus(); }
+    if (e.key === "Enter" || e.key === "ArrowDown") { e.preventDefault(); files.focus(); if (!S.sel.set.size) move(0); }
+  });
+  $<HTMLInputElement>("#sz").addEventListener("input", (e) => setSize(Number((e.target as HTMLInputElement).value)));
+  $<HTMLSelectElement>("#sort").addEventListener("change", (e) => {
+    S.sort = (e.target as HTMLSelectElement).value as SortKey;
+    S.dir = 1;
+    refresh(false);
+  });
+
+  function toggleHidden() { S.hidden = !S.hidden; refresh(false); }
+
+  function columns(): number {
+    if (S.view === "list") return 1;
+    return getComputedStyle(files).gridTemplateColumns.split(" ").length || 1;
+  }
+  function move(step: number) {
+    S.sel = moveSelection(S.sel, S.visible.map((e) => e.path), step);
+    syncSelection();
+    const el = files.querySelector<HTMLElement>(`.it[data-p="${CSS.escape(S.sel.anchor ?? "")}"]`);
+    el?.scrollIntoView({ block: "nearest" });
+  }
+
+  document.addEventListener("keydown", (e) => {
+    const typing = (e.target as Element).matches("input, select, textarea");
+    const mod = e.metaKey || e.ctrlKey;
+    const k = e.key.toLowerCase();
+    const run = (f: () => void) => { e.preventDefault(); f(); };
+    if (mod && k === "i") return run(() => frame.toggleInfo());
+    if (mod && k === "l") return run(editPath);
+    if (mod && k === "f") return run(() => { root.classList.add("searching"); $<HTMLInputElement>("#q").focus(); });
+    if (mod && k === "r") return run(() => void reload());
+    if (e.key === "Escape") { frame.toggleInfo(false); root.classList.remove("searching"); }
+    if (typing) return;
+    if (mod) {
+      if (k === "a") return run(() => { S.sel = selectAll(S.visible.map((x) => x.path)); syncSelection(); });
+      if (k === "[" ) return run(goBack);
+      if (k === "]") return run(goFwd);
+      if (k === "arrowup") return run(goUp);
+      if (k === "arrowdown") return run(() => { const s = byPath.get(S.sel.anchor ?? ""); if (s) open(s); });
+      if (e.shiftKey && (k === "." || k === ">")) return run(toggleHidden);
+      if (k === "1") return run(() => setView("grid"));
+      if (k === "2") return run(() => setView("list"));
+      if (k === "3") return run(() => setView("compact"));
+      if (k === "=" || k === "+") return run(() => setSize(S.size + 8));
+      if (k === "-") return run(() => setSize(S.size - 8));
+      return;
+    }
+    if ((e.target as Element).closest("button") && (k === "enter" || k === " ")) return;
+    if (k === "enter") return run(() => { const s = byPath.get(S.sel.anchor ?? ""); if (s) open(s); });
+    if (k === "backspace" || (e.altKey && k === "arrowleft")) return run(goBack);
+    if (k === "arrowright") return run(() => move(1));
+    if (k === "arrowleft") return run(() => move(-1));
+    if (k === "arrowdown") return run(() => move(S.sel.anchor ? columns() : 0));
+    if (k === "arrowup") return run(() => move(-columns()));
+    if (k === "escape") { S.sel = emptySelection(); syncSelection(); }
+  });
+
+  // ---------- start ----------
+  api.places().then(
+    (p) => { S.places = p; void navigate(p.home, "none"); },
+    (e) => toast(`Couldn’t read your places: ${asAppError(e).message}`),
+  );
+}
