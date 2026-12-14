@@ -113,7 +113,8 @@ function validName(name: string): string {
 }
 const clone = (n: Node): Node => ({ ...n, children: n.children && Object.fromEntries(Object.entries(n.children).map(([k, v]) => [k, clone(v)])) });
 const trashStore = new Map<string, Node>();
-const log: { opened: string[]; revealed: string[] } = { opened: [], revealed: [] };
+const log: { opened: string[]; revealed: string[]; text: string[] } = { opened: [], revealed: [], text: [] };
+let sysClipboard: string[] = [];
 
 function create(parent: string, name: string, kind: Kind): string {
   const dir = dirNode(parent);
@@ -185,7 +186,14 @@ function deleteForever(targets: string[]): void {
 
 /** Test hooks: simulate another app changing a folder, and read what was opened. */
 declare global {
-  interface Window { __mockfs?: { addExternal: (dir: string, name: string) => Promise<void>; log: typeof log } }
+  interface Window {
+    __mockfs?: {
+      addExternal: (dir: string, name: string) => Promise<void>;
+      log: typeof log;
+      menu: (id: string) => Promise<void>;
+      setSystemClipboard: (paths: string[]) => void;
+    };
+  }
 }
 
 const drives: Drive[] = [
@@ -240,6 +248,15 @@ export function installMockFs(): void {
       case "reveal":
         log.revealed.push(a.path);
         return null;
+      case "clipboard_write_files":
+        sysClipboard = [...(args as { targets: string[] }).targets];
+        return null;
+      case "clipboard_read_files":
+        return sysClipboard;
+      case "clipboard_write_text":
+        log.text.push(a.text);
+        sysClipboard = [];
+        return null;
       case "watch_dir":
       case "cancel_op":
         return null;
@@ -255,5 +272,7 @@ export function installMockFs(): void {
       dirNode(dir).children![name] = { kind: "doc", size: 1024, age: 0 };
       await emit("dir-changed", dir);
     },
+    menu: (id) => emit("menu", id),
+    setSystemClipboard: (paths) => { sysClipboard = paths; },
   };
 }

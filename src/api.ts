@@ -46,6 +46,12 @@ export const api = {
   cancelOp: (id: number) => invoke<void>("cancel_op", { id }),
   onProgress: (cb: (p: OpProgress) => void): Promise<UnlistenFn> => listen<OpProgress>("op-progress", (e) => cb(e.payload)),
   onDirChanged: (cb: (path: string) => void): Promise<UnlistenFn> => listen<string>("dir-changed", (e) => cb(e.payload)),
+
+  // Phase 4: system clipboard and menu bar
+  clipboardWriteFiles: (targets: string[]) => invoke<void>("clipboard_write_files", { targets }),
+  clipboardReadFiles: () => invoke<string[]>("clipboard_read_files"),
+  clipboardWriteText: (text: string) => invoke<void>("clipboard_write_text", { text }),
+  onMenu: (cb: (id: string) => void): Promise<UnlistenFn> => listen<string>("menu", (e) => cb(e.payload)),
 };
 
 export type TransferMode = "copy" | "move";
