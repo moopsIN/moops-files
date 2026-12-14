@@ -15,7 +15,7 @@ async function boot() {
   const os = currentOs();
   const toaster = createToaster(document.querySelector<HTMLDivElement>("#toasts")!);
   const frame = mountFrame(document.querySelector<HTMLDivElement>("#app")!, os, tauri);
-  startApp(frame, os, (m) => toaster.show(m));
+  startApp(frame, os, (m, o) => toaster.show(m, o));
 }
 
 void boot();

@@ -1,5 +1,5 @@
 // App controller: state, rendering and input for browsing folders.
-import { api, asAppError, friendlyError, type AppError, type Entry, type Places } from "./api";
+import { api, asAppError, friendlyError, type AppError, type Entry, type Places, type TransferMode } from "./api";
 import {
   clickSelect, crumbs, emptySelection, filterEntries, formatDate, formatSize, moveSelection,
   parentPath, pruneSelection, selectAll, sortEntries, type Selection, type SortKey,
@@ -7,7 +7,10 @@ import {
 import type { Os } from "./platform";
 import { getFolderView, setFolderView } from "./prefs";
 import { driveIcon, esc, fileIcon, folderIcon, KINDS } from "./ui/icons";
+import { confirmDialog } from "./ui/confirm";
+import { showProgress, type ProgressCard } from "./ui/progress";
 import type { Frame, View } from "./ui/shell";
+import type { ToastOptions } from "./ui/toast";
 
 const PLACE_FILLS: Record<string, string> = {
   home: "var(--p1)", desktop: "var(--p2)", documents: "var(--p3)", downloads: "var(--p4)", pictures: "var(--p5)", music: "var(--p1)",
@@ -33,7 +36,9 @@ interface State {
   fwd: string[];
 }
 
-export function startApp(frame: Frame, os: Os, toast: (m: string) => void): void {
+export type Toast = (message: string, opts?: ToastOptions) => void;
+
+export function startApp(frame: Frame, os: Os, toast: Toast): void {
   const { $, root } = frame;
   const files = $("#files");
   const S: State = {
@@ -45,6 +50,10 @@ export function startApp(frame: Frame, os: Os, toast: (m: string) => void): void
   let infoToken = 0;
   let storagePath = "";
   let navToken = 0;
+  type ClipMode = "copy" | "cut";
+  let clip: { mode: ClipMode; paths: string[] } | null = null;
+  const fresh = new Set<string>(); // paths to animate in on the next render
+  let renaming = false;
 
   // ---------- navigation ----------
   async function navigate(path: string, how: "push" | "back" | "fwd" | "none" = "push") {
@@ -79,15 +88,21 @@ export function startApp(frame: Frame, os: Os, toast: (m: string) => void): void
     refresh(true);
     files.focus({ preventScroll: true });
     updateStorage();
+    void api.watch(path).catch(() => {}); // live updates are a bonus; browsing works without them
   }
 
-  async function reload() {
+  /** Re-list the current folder, keeping the selection, or selecting `select` if given. */
+  async function reload(select?: string[]) {
     try {
       S.entries = await api.listDir(S.path);
       S.error = null;
     } catch (e) {
       S.error = asAppError(e);
       S.entries = [];
+    }
+    if (select?.length) {
+      S.sel = { set: new Set(select), anchor: select[0] };
+      select.forEach((p) => fresh.add(p));
     }
     refresh(false);
   }
@@ -98,7 +113,7 @@ export function startApp(frame: Frame, os: Os, toast: (m: string) => void): void
 
   function open(e: Entry) {
     if (e.kind === "dir") void navigate(e.path);
-    else toast("Opening files arrives in Phase 3");
+    else api.open(e.path).catch((err) => toast(asAppError(err).message));
   }
 
   // ---------- derived + render ----------
@@ -138,7 +153,7 @@ export function startApp(frame: Frame, os: Os, toast: (m: string) => void): void
   }
 
   const itemHtml = (e: Entry, i: number) =>
-    `<div class="it${S.sel.set.has(e.path) ? " sel" : ""}${e.hidden ? " hid" : ""}" data-p="${esc(e.path)}" style="--i:${Math.min(i, 30)}">` +
+    `<div class="it${S.sel.set.has(e.path) ? " sel" : ""}${e.hidden ? " hid" : ""}${clip?.mode === "cut" && clip.paths.includes(e.path) ? " cut" : ""}${fresh.has(e.path) ? " fresh" : ""}" data-p="${esc(e.path)}" style="--i:${Math.min(i, 30)}">` +
     `<span class="hd"><span class="ic">${fileIcon(e.kind)}</span><span class="nm">${esc(e.name)}</span></span>` +
     `<span class="k">${KINDS[e.kind].label}</span><span class="sz">${e.kind === "dir" ? "—" : formatSize(e.size)}</span><span class="dt">${formatDate(e.modified)}</span></div>`;
 
@@ -170,6 +185,7 @@ export function startApp(frame: Frame, os: Os, toast: (m: string) => void): void
         requestAnimationFrame(more);
       };
       if (big) requestAnimationFrame(more);
+      fresh.clear();
     }
     renderStatus();
   }
@@ -184,7 +200,11 @@ export function startApp(frame: Frame, os: Os, toast: (m: string) => void): void
       `${n} ${n === 1 ? "item" : "items"}` +
       (S.sel.set.size ? ` · ${S.sel.set.size} selected` : "") +
       (hiddenCount ? ` · ${hiddenCount} hidden` : "");
-    $("#st2").textContent = S.q ? `Matches for “${S.q}”` : "";
+    $("#st2").textContent = S.q
+      ? `Matches for “${S.q}”`
+      : clip
+        ? `${clip.mode === "cut" ? "Cut" : "Copied"}: ${clip.paths.length === 1 ? baseName(clip.paths[0]) : `${clip.paths.length} items`}`
+        : "";
   }
 
   function syncSelection() {
@@ -292,6 +312,7 @@ export function startApp(frame: Frame, os: Os, toast: (m: string) => void): void
     if (t.closest("#fw")) goFwd();
     if (t.closest("#up")) goUp();
     if (t.closest("#hid")) toggleHidden();
+    if (t.closest("#newdir")) void newItem("dir");
     if (t.closest("#theme-btn")) toast("Theme panel arrives in Phase 5");
   });
   // Clicking the empty part of the path bar switches it to a text field; crumbs still navigate.
@@ -351,6 +372,16 @@ export function startApp(frame: Frame, os: Os, toast: (m: string) => void): void
     if (mod && k === "r") return run(() => void reload());
     if (e.key === "Escape") { frame.toggleInfo(false); root.classList.remove("searching"); }
     if (typing) return;
+    if (mod && e.shiftKey && k === "n") return run(() => void newItem("dir"));
+    if (mod && e.altKey && (k === "n" || e.code === "KeyN")) return run(() => void newItem("doc"));
+    if (mod && e.shiftKey && k === "r") return run(() => void revealSel());
+    if ((mod && e.altKey && k === "backspace") || (e.shiftKey && k === "delete")) return run(() => void deleteForever());
+    if ((mod && k === "backspace") || (!mod && k === "delete")) return run(() => void trashSel());
+    if (k === "f2") return run(startRename);
+    if (mod && k === "c") return run(() => setClip("copy"));
+    if (mod && k === "x") return run(() => setClip("cut"));
+    if (mod && k === "v") return run(() => void paste());
+    if (mod && k === "d") return run(() => void duplicate());
     if (mod) {
       if (k === "a") return run(() => { S.sel = selectAll(S.visible.map((x) => x.path)); syncSelection(); });
       if (k === "[" ) return run(goBack);
@@ -374,6 +405,159 @@ export function startApp(frame: Frame, os: Os, toast: (m: string) => void): void
     if (k === "arrowup") return run(() => move(-columns()));
     if (k === "escape") { S.sel = emptySelection(); syncSelection(); }
   });
+
+  // ---------- file operations ----------
+  const selected = () => S.visible.filter((e) => S.sel.set.has(e.path)).map((e) => e.path);
+  const baseName = (p: string) => p.slice(Math.max(p.lastIndexOf("/"), p.lastIndexOf("\\")) + 1);
+  const label = (paths: string[]) => (paths.length === 1 ? `“${baseName(paths[0])}”` : `${paths.length} items`);
+  const fail = (e: unknown) => toast(friendlyError(asAppError(e)));
+
+  function setClip(mode: ClipMode) {
+    const paths = selected();
+    if (!paths.length) return;
+    clip = { mode, paths };
+    refresh(false);
+    toast(`${mode === "cut" ? "Cut" : "Copied"} ${label(paths)}`);
+  }
+
+  let opId = 0;
+  const progressCards = new Map<number, ProgressCard>();
+  void api.onProgress((p) => progressCards.get(p.id)?.update(p.done, p.total, p.name)).catch(() => {});
+
+  async function runTransfer(paths: string[], dest: string, mode: TransferMode): Promise<string[] | null> {
+    const id = ++opId;
+    const verb = mode === "copy" ? "Copying" : "Moving";
+    progressCards.set(id, showProgress(`${verb} ${label(paths)}`, () => void api.cancelOp(id)));
+    try {
+      return await api.transfer(id, paths, dest, mode);
+    } catch (e) {
+      const err = asAppError(e);
+      toast(err.kind === "cancelled" ? `${verb} cancelled` : friendlyError(err));
+      return null;
+    } finally {
+      progressCards.get(id)?.close();
+      progressCards.delete(id);
+    }
+  }
+
+  async function paste() {
+    if (!clip || S.error) return;
+    const { mode, paths } = clip;
+    const out = await runTransfer(paths, S.path, mode === "cut" ? "move" : "copy");
+    if (!out) return;
+    if (mode === "cut") clip = null;
+    await reload(out);
+    toast(`${mode === "cut" ? "Moved" : "Pasted"} ${label(out)}`);
+  }
+
+  async function duplicate() {
+    const paths = selected();
+    if (!paths.length) return;
+    const out = await runTransfer(paths, S.path, "copy");
+    if (out) await reload(out);
+  }
+
+  async function newItem(kind: "dir" | "doc") {
+    if (S.error) return;
+    try {
+      const p = kind === "dir" ? await api.createDir(S.path, "untitled folder") : await api.createFile(S.path, "untitled.txt");
+      S.q = "";
+      $<HTMLInputElement>("#q").value = "";
+      await reload([p]);
+      startRename();
+    } catch (e) {
+      fail(e);
+    }
+  }
+
+  function startRename() {
+    const path = S.sel.anchor && S.sel.set.size === 1 ? S.sel.anchor : null;
+    const entry = path ? byPath.get(path) : null;
+    const nm = path ? files.querySelector<HTMLElement>(`.it[data-p="${CSS.escape(path)}"] .nm`) : null;
+    if (!entry || !nm) return;
+    renaming = true;
+    const input = document.createElement("input");
+    input.className = "rename";
+    input.value = entry.name;
+    input.setAttribute("aria-label", "New name");
+    input.spellcheck = false;
+    nm.replaceChildren(input);
+    input.focus();
+    const dot = entry.name.lastIndexOf(".");
+    input.setSelectionRange(0, entry.kind !== "dir" && dot > 0 ? dot : entry.name.length);
+    let done = false;
+    const finish = async (commit: boolean) => {
+      if (done) return;
+      done = true;
+      renaming = false;
+      const name = input.value.trim();
+      if (commit && name && name !== entry.name) {
+        try {
+          const np = await api.rename(entry.path, name);
+          if (clip) clip.paths = clip.paths.map((p) => (p === entry.path ? np : p));
+          await reload([np]);
+        } catch (e) {
+          fail(e);
+          await reload([entry.path]);
+        }
+      } else {
+        nm.textContent = entry.name;
+      }
+      files.focus({ preventScroll: true });
+    };
+    input.addEventListener("keydown", (e) => {
+      e.stopPropagation();
+      if (e.key === "Enter") void finish(true);
+      if (e.key === "Escape") void finish(false);
+    });
+    input.addEventListener("blur", () => void finish(true));
+    ["click", "dblclick", "mousedown"].forEach((t) => input.addEventListener(t, (e) => e.stopPropagation()));
+  }
+
+  async function trashSel() {
+    const paths = selected();
+    if (!paths.length) return;
+    paths.forEach((p) => files.querySelector(`.it[data-p="${CSS.escape(p)}"]`)?.classList.add("bye"));
+    try {
+      const items = await api.trash(paths);
+      await reload();
+      toast(`Moved ${label(paths)} to Trash`, {
+        undo: () => {
+          api.restore(items).then(() => reload(items.map((i) => i.original)), fail);
+        },
+      });
+    } catch (e) {
+      fail(e);
+      await reload();
+    }
+  }
+
+  async function deleteForever() {
+    const paths = selected();
+    if (!paths.length) return;
+    const ok = await confirmDialog({
+      title: `Delete ${label(paths)} forever?`,
+      body: "This can’t be undone. The items won’t go to the Trash.",
+      confirm: "Delete forever",
+      danger: true,
+    });
+    if (!ok) return;
+    try {
+      await api.deletePermanently(paths);
+      toast(`Deleted ${label(paths)}`);
+    } catch (e) {
+      fail(e);
+    }
+    await reload();
+  }
+
+  async function revealSel() {
+    const p = selected()[0] ?? S.path;
+    await api.reveal(p).catch(fail);
+  }
+
+  // Another app changed the open folder: refresh in place, keeping the selection.
+  void api.onDirChanged((p) => { if (p === S.path && !renaming) void reload(); }).catch(() => {});
 
   // ---------- start ----------
   api.places().then(

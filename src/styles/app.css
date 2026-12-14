@@ -191,6 +191,33 @@ dt { color: var(--mute); } dd { font-weight: 600; text-align: right; overflow-wr
 @keyframes grow { from { transform: scaleX(0); } }
 .note { font-size: 13px; color: var(--mute); margin-top: 10px; }
 
+/* ---------- file operations ---------- */
+.it.cut { opacity: 0.45; }
+.it.cut:not(.sel) { border-style: dashed; border-color: var(--line); }
+.it.fresh { animation: fresh 0.6s var(--spring); }
+.it.bye { animation: bye 0.24s ease-in forwards; pointer-events: none; }
+@keyframes fresh { 0% { transform: scale(0.5) rotate(-8deg); } 60% { transform: scale(1.08) rotate(2deg); } }
+@keyframes bye { to { opacity: 0; transform: scale(0.3) rotate(14deg) translateY(20px); } }
+.nm .rename {
+  width: 100%; min-width: 80px; padding: 2px 5px; font: inherit; font-size: 14px; font-weight: 600; text-align: inherit;
+  color: var(--ink); background: var(--field); border: var(--bw) solid var(--line); border-radius: 6px; outline: 0;
+  box-shadow: var(--ds) var(--ds) 0 var(--acc);
+}
+.btn.danger { background: #ff8a8a; color: var(--on); }
+.modal-back { position: fixed; inset: 0; z-index: 70; display: grid; place-items: center; background: #14141455; animation: fade 0.15s; }
+.modal { width: min(400px, calc(100% - 32px)); box-shadow: calc(var(--d) + 2px) calc(var(--d) + 2px) 0 var(--sh); animation: drop 0.26s var(--spring); }
+.modal h3 { margin: 0 0 8px; font-size: 18px; font-weight: 800; line-height: 1.2; overflow-wrap: anywhere; }
+.modal p { color: var(--mute); font-size: 15px; margin-bottom: 16px; }
+.modal-acts { display: flex; justify-content: flex-end; gap: 8px; }
+@keyframes fade { from { opacity: 0; } }
+@keyframes drop { from { opacity: 0; transform: translateY(-8px) scale(0.94); } }
+.progress { position: fixed; right: 16px; bottom: 16px; z-index: 55; width: min(320px, calc(100% - 32px)); padding: 12px 14px; display: grid; gap: 8px; animation: drop 0.26s var(--spring); }
+.pr-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 14px; }
+.pr-top b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pr-top .btn { min-height: 30px; font-size: 13px; }
+.progress .meter i { width: 0; background: var(--acc); border-right: 0; animation: none; transition: width 0.2s; }
+.progress small { font-size: 13px; color: var(--mute); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
 /* ---------- toasts ---------- */
 .toasts { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 8px; z-index: 60; pointer-events: none; width: max-content; max-width: calc(100% - 32px); }
 .toast {
