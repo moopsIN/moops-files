@@ -1,5 +1,6 @@
 // The only place that calls Rust. Types mirror src-tauri/src/{fs_ops,places,error}.rs.
 import { invoke } from "@tauri-apps/api/core";
+import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 
 export type Kind =
   | "dir" | "img" | "doc" | "pdf" | "code" | "zip" | "audio" | "video" | "sheet" | "disk" | "other";
@@ -18,7 +19,9 @@ export interface Place { id: string; label: string; path: string }
 export interface Drive { name: string; path: string; total: number; available: number; removable: boolean }
 export interface Places { home: string; places: Place[]; drives: Drive[] }
 
-export type ErrorKind = "notFound" | "permissionDenied" | "notADirectory" | "invalidPath" | "io";
+export type ErrorKind =
+  | "notFound" | "permissionDenied" | "notADirectory" | "invalidPath" | "invalidName"
+  | "alreadyExists" | "cancelled" | "unsupported" | "io";
 export interface AppError { kind: ErrorKind; message: string }
 
 export const api = {
@@ -27,7 +30,27 @@ export const api = {
   resolveDir: (input: string) => invoke<string>("resolve_dir", { input }),
   places: () => invoke<Places>("get_places"),
   storage: (path: string) => invoke<Drive | null>("storage", { path }),
+
+  // Phase 3: changing files
+  createDir: (parent: string, name: string) => invoke<string>("create_dir", { parent, name }),
+  createFile: (parent: string, name: string) => invoke<string>("create_file", { parent, name }),
+  rename: (path: string, newName: string) => invoke<string>("rename_item", { path, newName }),
+  deletePermanently: (targets: string[]) => invoke<void>("delete_permanently", { targets }),
+  trash: (targets: string[]) => invoke<Trashed[]>("trash_items", { targets }),
+  restore: (items: Trashed[]) => invoke<void>("restore_items", { items }),
+  open: (path: string) => invoke<void>("open_path", { path }),
+  reveal: (path: string) => invoke<void>("reveal", { path }),
+  watch: (path: string) => invoke<void>("watch_dir", { path }),
+  transfer: (id: number, targets: string[], dest: string, mode: TransferMode) =>
+    invoke<string[]>("transfer", { id, targets, dest, mode }),
+  cancelOp: (id: number) => invoke<void>("cancel_op", { id }),
+  onProgress: (cb: (p: OpProgress) => void): Promise<UnlistenFn> => listen<OpProgress>("op-progress", (e) => cb(e.payload)),
+  onDirChanged: (cb: (path: string) => void): Promise<UnlistenFn> => listen<string>("dir-changed", (e) => cb(e.payload)),
 };
+
+export type TransferMode = "copy" | "move";
+export interface Trashed { original: string; inTrash: string | null }
+export interface OpProgress { id: number; done: number; total: number; name: string }
 
 export function asAppError(e: unknown): AppError {
   if (e && typeof e === "object" && "kind" in e && "message" in e) return e as AppError;
@@ -40,6 +63,7 @@ export function friendlyError(e: AppError): string {
     case "permissionDenied": return "MoopsFiles doesn’t have permission to open this folder.";
     case "notFound": return "This folder no longer exists.";
     case "notADirectory": return "That’s a file, not a folder.";
+    case "cancelled": return "Cancelled.";
     default: return e.message;
   }
 }
