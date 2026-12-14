@@ -1,0 +1,135 @@
+//! Native macOS menu bar. Custom items emit a "menu" event with the item id; the UI runs it.
+//! Keyboard shortcuts reach the page first, so the page handles them while the file list
+//! has focus; the menu handles them otherwise (and when clicked).
+//! Windows and Linux have no menu bar by design: the toolbar and right-click menus cover it.
+
+#[cfg(target_os = "macos")]
+pub fn install(app: &tauri::App) -> tauri::Result<()> {
+    use tauri::Emitter;
+    use tauri::menu::{Menu, MenuItem, PredefinedMenuItem, Submenu};
+
+    let h = app.handle();
+    let item =
+        |id: &str, text: &str, accel: Option<&str>| MenuItem::with_id(h, id, text, true, accel);
+    let sep = || PredefinedMenuItem::separator(h);
+
+    let app_menu = Submenu::with_items(
+        h,
+        "MoopsFiles",
+        true,
+        &[
+            &PredefinedMenuItem::about(h, Some("About MoopsFiles"), None)?,
+            &sep()?,
+            &PredefinedMenuItem::services(h, None)?,
+            &sep()?,
+            &PredefinedMenuItem::hide(h, None)?,
+            &PredefinedMenuItem::hide_others(h, None)?,
+            &PredefinedMenuItem::show_all(h, None)?,
+            &sep()?,
+            &PredefinedMenuItem::quit(h, None)?,
+        ],
+    )?;
+    let file = Submenu::with_items(
+        h,
+        "File",
+        true,
+        &[
+            &item("new-folder", "New Folder", Some("CmdOrCtrl+Shift+N"))?,
+            &item("new-file", "New File", Some("CmdOrCtrl+Alt+N"))?,
+            &sep()?,
+            &item("open", "Open", Some("CmdOrCtrl+Down"))?,
+            &item("reveal", "Show in Finder", Some("CmdOrCtrl+Shift+R"))?,
+            &sep()?,
+            &item("rename", "Rename", None)?,
+            &item("duplicate", "Duplicate", Some("CmdOrCtrl+D"))?,
+            &item("copy-path", "Copy Path", Some("CmdOrCtrl+Alt+C"))?,
+            &sep()?,
+            &item("trash", "Move to Trash", Some("CmdOrCtrl+Backspace"))?,
+            &item(
+                "delete-forever",
+                "Delete Forever…",
+                Some("CmdOrCtrl+Alt+Backspace"),
+            )?,
+        ],
+    )?;
+    let edit = Submenu::with_items(
+        h,
+        "Edit",
+        true,
+        &[
+            &PredefinedMenuItem::undo(h, None)?,
+            &PredefinedMenuItem::redo(h, None)?,
+            &sep()?,
+            &PredefinedMenuItem::cut(h, None)?,
+            &PredefinedMenuItem::copy(h, None)?,
+            &PredefinedMenuItem::paste(h, None)?,
+            &item("select-all", "Select All", Some("CmdOrCtrl+A"))?,
+            &sep()?,
+            &item("find", "Find", Some("CmdOrCtrl+F"))?,
+        ],
+    )?;
+    let view = Submenu::with_items(
+        h,
+        "View",
+        true,
+        &[
+            &item("view-grid", "as Grid", Some("CmdOrCtrl+1"))?,
+            &item("view-list", "as List", Some("CmdOrCtrl+2"))?,
+            &item("view-compact", "as Compact", Some("CmdOrCtrl+3"))?,
+            &sep()?,
+            &item("bigger", "Bigger Icons", Some("CmdOrCtrl+Equal"))?,
+            &item("smaller", "Smaller Icons", Some("CmdOrCtrl+Minus"))?,
+            &item(
+                "hidden",
+                "Show Hidden Files",
+                Some("CmdOrCtrl+Shift+Period"),
+            )?,
+            &item("info", "Show Info Panel", Some("CmdOrCtrl+I"))?,
+            &sep()?,
+            &item("refresh", "Refresh", Some("CmdOrCtrl+R"))?,
+        ],
+    )?;
+    let go = Submenu::with_items(
+        h,
+        "Go",
+        true,
+        &[
+            &item("back", "Back", Some("CmdOrCtrl+BracketLeft"))?,
+            &item("forward", "Forward", Some("CmdOrCtrl+BracketRight"))?,
+            &item("up", "Enclosing Folder", Some("CmdOrCtrl+Up"))?,
+            &sep()?,
+            &item("go-home", "Home", Some("CmdOrCtrl+Shift+H"))?,
+            &item("go-desktop", "Desktop", Some("CmdOrCtrl+Shift+D"))?,
+            &item("go-documents", "Documents", Some("CmdOrCtrl+Shift+O"))?,
+            &item("go-downloads", "Downloads", Some("CmdOrCtrl+Alt+L"))?,
+            &sep()?,
+            &item("go-to", "Go to Folder…", Some("CmdOrCtrl+L"))?,
+        ],
+    )?;
+    let window = Submenu::with_items(
+        h,
+        "Window",
+        true,
+        &[
+            &PredefinedMenuItem::minimize(h, None)?,
+            &PredefinedMenuItem::maximize(h, None)?,
+            &PredefinedMenuItem::fullscreen(h, None)?,
+            &sep()?,
+            &PredefinedMenuItem::close_window(h, None)?,
+        ],
+    )?;
+
+    app.set_menu(Menu::with_items(
+        h,
+        &[&app_menu, &file, &edit, &view, &go, &window],
+    )?)?;
+    app.on_menu_event(|app, e| {
+        let _ = app.emit("menu", e.id().0.as_str());
+    });
+    Ok(())
+}
+
+#[cfg(not(target_os = "macos"))]
+pub fn install(_app: &tauri::App) -> tauri::Result<()> {
+    Ok(())
+}
