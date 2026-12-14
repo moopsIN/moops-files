@@ -97,6 +97,7 @@ test.describe("views and theme", () => {
   test("dark mode uses dark cards with dark text on the selected tile", async ({ page }) => {
     await page.emulateMedia({ colorScheme: "dark" });
     await open(page, 1280);
+    await page.locator('#files .it[data-p$="/notes.txt"]').click();
     const card = await page.locator(".files-card").evaluate((e) => getComputedStyle(e).backgroundColor);
     expect(card).toBe("rgb(36, 34, 44)"); // #24222c
     const sel = await page.locator(".it.sel .nm").evaluate((e) => getComputedStyle(e).color);

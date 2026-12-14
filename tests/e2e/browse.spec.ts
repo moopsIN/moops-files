@@ -1,0 +1,123 @@
+import { expect, test, type Page } from "@playwright/test";
+
+// Runs against the dev mock file system (src/dev/mockfs.ts), home = /Users/sample.
+const tile = (page: Page, name: string) => page.locator(`#files .it[data-p$="/${name}"]`);
+const names = (page: Page) => page.locator("#files .it .nm").allTextContents();
+const crumbs = (page: Page) => page.locator("#crumbs .crumb").allTextContents();
+
+test.beforeEach(async ({ page }) => {
+  await page.goto("/");
+  await expect(tile(page, "Desktop")).toBeVisible();
+});
+
+test("starts at Home with folders first and hidden files hidden", async ({ page }) => {
+  expect(await crumbs(page)).toEqual(["Home"]);
+  expect(await names(page)).toEqual(["Desktop", "Documents", "Downloads", "Music", "Pictures", "Private", "Projects", "notes.txt"]);
+  await expect(page.locator("#st")).toContainText("2 hidden");
+  await expect(page.locator("#places button.on")).toHaveText(/Home/);
+});
+
+test("double-click opens folders; back, forward and up work", async ({ page }) => {
+  await tile(page, "Documents").dblclick();
+  await expect(page.locator("#crumbs")).toContainText("Documents");
+  await tile(page, "Receipts").dblclick();
+  expect(await crumbs(page)).toEqual(["Home", "Documents", "Receipts"]);
+  await page.getByRole("button", { name: "Back" }).click();
+  expect(await crumbs(page)).toEqual(["Home", "Documents"]);
+  await page.getByRole("button", { name: "Forward" }).click();
+  expect(await crumbs(page)).toEqual(["Home", "Documents", "Receipts"]);
+  await page.getByRole("button", { name: "Up one folder" }).click();
+  await page.getByRole("button", { name: "Up one folder" }).click();
+  expect(await crumbs(page)).toEqual(["Home"]);
+});
+
+test("path bar crumbs and sidebar places navigate", async ({ page }) => {
+  await page.locator("#places button", { hasText: "Pictures" }).click();
+  await tile(page, "Holidays").dblclick();
+  await page.locator("#crumbs .crumb", { hasText: "Pictures" }).click();
+  await expect(tile(page, "Holidays")).toBeVisible();
+  await page.locator("#drives button", { hasText: "USB" }).click();
+  expect(await crumbs(page)).toEqual(["/", "Volumes", "USB"]);
+  await expect(page.locator("#storec .pill")).toHaveText("USB");
+});
+
+test("type a path (Cmd/Ctrl+L or click the empty path bar); bad paths toast and stay put", async ({ page }) => {
+  await page.keyboard.press("ControlOrMeta+l");
+  await page.locator("#pathin").fill("~/Projects/MoopsFiles");
+  await page.keyboard.press("Enter");
+  expect(await crumbs(page)).toEqual(["Home", "Projects", "MoopsFiles"]);
+  const box = (await page.locator("#crumbs").boundingBox())!;
+  await page.mouse.click(box.x + box.width - 6, box.y + box.height / 2); // empty part of the path bar
+  await page.locator("#pathin").fill("~/nope");
+  await page.keyboard.press("Enter");
+  await expect(page.locator(".toast")).toContainText("Can’t find");
+  await page.keyboard.press("Escape");
+  expect(await crumbs(page)).toEqual(["Home", "Projects", "MoopsFiles"]);
+});
+
+test("a folder without permission shows a friendly error", async ({ page }) => {
+  await tile(page, "Private").dblclick();
+  await expect(page.locator(".empty")).toContainText("doesn’t have permission");
+  expect(await crumbs(page)).toEqual(["Home", "Private"]);
+});
+
+test("sort, hidden toggle and search", async ({ page }) => {
+  await tile(page, "Downloads").dblclick();
+  await page.locator("#sort").selectOption("size");
+  await expect.poll(() => names(page)).toEqual(["Many files", "wallpaper.jpg", "font-pack.zip", "podcast-ep12.mp3", "installer.dmg"]);
+  await page.getByRole("button", { name: "List view" }).click();
+  await page.locator(".lh button", { hasText: "Size" }).click(); // flip to descending
+  expect(await names(page)).toEqual(["Many files", "installer.dmg", "podcast-ep12.mp3", "font-pack.zip", "wallpaper.jpg"]);
+  await page.locator("#places button", { hasText: "Home" }).click();
+  await page.getByRole("button", { name: "Show hidden files" }).click();
+  await expect(tile(page, ".zshrc")).toBeVisible();
+  await expect(tile(page, "Library")).toBeVisible();
+  await page.locator("#q").fill("DOC");
+  expect(await names(page)).toEqual(["Documents"]);
+  await page.locator("#q").fill("zzz");
+  await expect(page.locator(".empty")).toContainText("Nothing matches");
+});
+
+test("selection: click, toggle, range, select all, arrows, Enter opens", async ({ page }) => {
+  await tile(page, "Desktop").click();
+  await expect(page.locator("#selc .ttl")).toHaveText("Desktop");
+  await expect(page.locator("#selc")).toContainText("8 items"); // counted lazily
+  await tile(page, "Music").click({ modifiers: ["ControlOrMeta"] });
+  await expect(page.locator("#selc .ttl")).toHaveText("2 items selected");
+  await tile(page, "Documents").click();
+  await tile(page, "Pictures").click({ modifiers: ["Shift"] });
+  await expect(page.locator("#st")).toContainText("4 selected");
+  await page.keyboard.press("ControlOrMeta+a");
+  await expect(page.locator("#st")).toContainText("8 selected");
+  await page.keyboard.press("Escape");
+  await expect(page.locator("#selc h2")).toHaveText("This folder");
+  await page.locator("#files").focus();
+  await page.keyboard.press("ArrowDown"); // first item
+  await page.keyboard.press("ArrowRight");
+  await expect(page.locator(".it.sel .nm")).toHaveText("Documents");
+  await page.keyboard.press("Enter");
+  expect(await crumbs(page)).toEqual(["Home", "Documents"]);
+});
+
+test("files say opening arrives later", async ({ page }) => {
+  await tile(page, "notes.txt").dblclick();
+  await expect(page.locator(".toast")).toContainText("Phase 3");
+});
+
+test("view and size are remembered per folder", async ({ page }) => {
+  await page.getByRole("button", { name: "List view" }).click();
+  await tile(page, "Documents").dblclick();
+  await expect(page.locator("#files")).toHaveClass(/\blist\b/); // new folder inherits last used
+  await page.getByRole("button", { name: "Compact view" }).click();
+  await page.getByRole("button", { name: "Back" }).click();
+  await expect(page.locator("#files")).toHaveClass(/\blist\b/); // Home kept its own
+  await page.reload();
+  await expect(page.locator("#files")).toHaveClass(/\blist\b/);
+});
+
+test("a 5,000-file folder renders completely", async ({ page }) => {
+  await page.locator("#places button", { hasText: "Downloads" }).click();
+  await tile(page, "Many files").dblclick();
+  await expect(page.locator("#files .it")).toHaveCount(5000, { timeout: 15000 });
+  await expect(page.locator("#st")).toContainText("5000 items");
+});
