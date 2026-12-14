@@ -1,9 +1,9 @@
-/* MoopsFiles design tokens — see docs/design.md. Values ported from prototype/index.html. */
+/* MoopsFiles design tokens — see docs/design.md. Values match prototype/index.html. */
 :root {
   color-scheme: light dark;
 
-  /* Theme (user-editable; overwritten at runtime from the active theme JSON) */
-  --g: #ffe9d9;      /* ground */
+  /* Theme (user-editable; overwritten at runtime from the active theme) */
+  --g: #ffe9d9;      /* ground (light mode) */
   --p1: #ffc8dd;     /* pastels */
   --p2: #bde0fe;
   --p3: #caf0c4;
@@ -18,16 +18,23 @@
   /* Fixed */
   --bw: 2px;
   --sz: 88px;
-  --ink: #141414;
-  --line: #141414;
-  --mute: #141414b0;
+  --on: #141414;          /* text on pastel / accent fills, both modes */
+  --on-mute: #141414b0;
 
-  /* Derived */
-  --bg: light-dark(var(--g), #2a2735);
-  --sh: light-dark(#141414, #09080d);
-  --paper: light-dark(#ffffff, #f6f3ee);
-  --hair: color-mix(in srgb, var(--line) 12%, transparent);
-  --tint: color-mix(in srgb, var(--acc) 9%, #fff);
+  /* Light / dark pairs: dark mode = dark cards, light-grey outlines */
+  --bg: light-dark(var(--g), #17161c);
+  --ink: light-dark(#141414, #f1eee8);
+  --line: light-dark(#141414, #8b8899);
+  --mute: light-dark(#141414b0, #f1eee8a6);
+  --sh: light-dark(#141414, #000);
+  --paper: light-dark(#ffffff, #24222c);   /* cards */
+  --field: light-dark(#ffffff, #2f2d38);   /* buttons, inputs */
+  --soft: light-dark(#f6f4f1, #2b2933);    /* search, quiet fills */
+  --hair: color-mix(in srgb, var(--ink) 12%, transparent);
+  --tint: light-dark(
+    color-mix(in srgb, var(--acc) 9%, #fff),
+    color-mix(in srgb, var(--acc) 18%, #24222c)
+  );
 
   /* Motion */
   --spring: cubic-bezier(0.3, 1.6, 0.5, 1);
