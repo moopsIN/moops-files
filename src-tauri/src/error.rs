@@ -13,6 +13,7 @@ pub enum ErrorKind {
     InvalidName,
     AlreadyExists,
     Cancelled,
+    #[cfg_attr(not(target_os = "macos"), allow(dead_code))] // only macOS Undo needs it so far
     Unsupported,
     Io,
 }

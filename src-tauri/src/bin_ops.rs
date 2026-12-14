@@ -11,6 +11,7 @@ use std::path::{Path, PathBuf};
 pub struct Trashed {
     pub original: String,
     /// Where it is now, when the OS tells us (macOS).
+    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
     pub in_trash: Option<String>,
 }
 
