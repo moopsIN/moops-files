@@ -86,13 +86,13 @@ pub async fn rename_item(path: String, new_name: String) -> AppResult<String> {
 }
 
 #[tauri::command]
-pub async fn delete_permanently(paths_: Vec<String>) -> AppResult<()> {
-    blocking(move || ops::delete_permanently(&paths(paths_))).await
+pub async fn delete_permanently(targets: Vec<String>) -> AppResult<()> {
+    blocking(move || ops::delete_permanently(&paths(targets))).await
 }
 
 #[tauri::command]
-pub async fn trash_items(paths_: Vec<String>) -> AppResult<Vec<Trashed>> {
-    blocking(move || bin_ops::trash_items(&paths(paths_))).await
+pub async fn trash_items(targets: Vec<String>) -> AppResult<Vec<Trashed>> {
+    blocking(move || bin_ops::trash_items(&paths(targets))).await
 }
 
 #[tauri::command]
@@ -139,7 +139,7 @@ pub async fn transfer(
     app: AppHandle,
     ops_state: State<'_, Ops>,
     id: u32,
-    paths_: Vec<String>,
+    targets: Vec<String>,
     dest: String,
     mode: Mode,
 ) -> AppResult<Vec<String>> {
@@ -160,7 +160,7 @@ pub async fn transfer(
                 );
             };
             ops::transfer(
-                &paths(paths_),
+                &paths(targets),
                 &PathBuf::from(dest),
                 mode,
                 &flag,
