@@ -5,9 +5,11 @@ import {
   parentPath, pruneSelection, selectAll, sortEntries, type Selection, type SortKey,
 } from "./logic";
 import type { Os } from "./platform";
-import { getFolderView, setFolderView } from "./prefs";
+import { labelFor, revealLabel } from "./keys";
+import { forgetPaths, getFolderView, getPins, getTags, movePaths, setFolderView, setTag, TAG_COLORS, togglePin } from "./prefs";
 import { driveIcon, esc, fileIcon, folderIcon, KINDS } from "./ui/icons";
 import { confirmDialog } from "./ui/confirm";
+import { closeMenu, isMenuOpen, openMenu, type MenuEntry } from "./ui/contextmenu";
 import { showProgress, type ProgressCard } from "./ui/progress";
 import type { Frame, View } from "./ui/shell";
 import type { ToastOptions } from "./ui/toast";
@@ -54,6 +56,8 @@ export function startApp(frame: Frame, os: Os, toast: Toast): void {
   let clip: { mode: ClipMode; paths: string[] } | null = null;
   const fresh = new Set<string>(); // paths to animate in on the next render
   let renaming = false;
+  let tags = getTags();
+  let pins = getPins();
 
   // ---------- navigation ----------
   async function navigate(path: string, how: "push" | "back" | "fwd" | "none" = "push") {
@@ -134,6 +138,11 @@ export function startApp(frame: Frame, os: Os, toast: Toast): void {
     $("#places").innerHTML = p.places.map((pl) =>
       `<button data-go="${esc(pl.path)}" class="${S.path === pl.path ? "on" : ""}" title="${esc(pl.path)}">${folderIcon(PLACE_FILLS[pl.id] ?? "var(--p2)")}<span>${esc(pl.label)}</span></button>`,
     ).join("");
+    const pinHtml = pins.map((pp) =>
+      `<button data-go="${esc(pp)}" data-pin="${esc(pp)}" class="${S.path === pp ? "on" : ""}" title="${esc(pp)}">${folderIcon("var(--acc)")}<span>${esc(baseName(pp))}</span></button>`,
+    ).join("");
+    $("#pins").innerHTML = pinHtml;
+    $("#pins-h").hidden = !pins.length;
     $("#drives").innerHTML = p.drives.map((d) =>
       `<button data-go="${esc(d.path)}" class="${S.path === d.path ? "on" : ""}" title="${esc(d.path)}">${driveIcon}<span>${esc(d.name)}</span><em>${esc(formatSize(d.available))}</em></button>`,
     ).join("");
@@ -155,7 +164,7 @@ export function startApp(frame: Frame, os: Os, toast: Toast): void {
   const itemHtml = (e: Entry, i: number) =>
     `<div class="it${S.sel.set.has(e.path) ? " sel" : ""}${e.hidden ? " hid" : ""}${clip?.mode === "cut" && clip.paths.includes(e.path) ? " cut" : ""}${fresh.has(e.path) ? " fresh" : ""}" data-p="${esc(e.path)}" style="--i:${Math.min(i, 30)}">` +
     `<span class="hd"><span class="ic">${fileIcon(e.kind)}</span><span class="nm">${esc(e.name)}</span></span>` +
-    `<span class="k">${KINDS[e.kind].label}</span><span class="sz">${e.kind === "dir" ? "—" : formatSize(e.size)}</span><span class="dt">${formatDate(e.modified)}</span></div>`;
+    `<span class="k">${KINDS[e.kind].label}</span><span class="sz">${e.kind === "dir" ? "—" : formatSize(e.size)}</span><span class="dt">${formatDate(e.modified)}</span>${tags[e.path] ? `<i class="tag" style="background:${esc(tags[e.path])}"></i>` : ""}</div>`;
 
   function renderFiles(enter: boolean) {
     const token = ++renderToken;
@@ -378,6 +387,8 @@ export function startApp(frame: Frame, os: Os, toast: Toast): void {
     if ((mod && e.altKey && k === "backspace") || (e.shiftKey && k === "delete")) return run(() => void deleteForever());
     if ((mod && k === "backspace") || (!mod && k === "delete")) return run(() => void trashSel());
     if (k === "f2") return run(startRename);
+    if (mod && e.altKey && e.code === "KeyC") return run(() => void copyPaths());
+    if (e.key === "ContextMenu" || (e.shiftKey && k === "f10")) return run(menuFromKeyboard);
     if (mod && k === "c") return run(() => setClip("copy"));
     if (mod && k === "x") return run(() => setClip("cut"));
     if (mod && k === "v") return run(() => void paste());
@@ -416,6 +427,7 @@ export function startApp(frame: Frame, os: Os, toast: Toast): void {
     const paths = selected();
     if (!paths.length) return;
     clip = { mode, paths };
+    void api.clipboardWriteFiles(paths).catch(() => {}); // other apps can paste too; in-app paste still works
     refresh(false);
     toast(`${mode === "cut" ? "Cut" : "Copied"} ${label(paths)}`);
   }
@@ -440,14 +452,50 @@ export function startApp(frame: Frame, os: Os, toast: Toast): void {
     }
   }
 
+  /** What to paste: files another app copied win; our own cut/copy decides copy vs move. */
+  async function clipboardSource(): Promise<{ mode: ClipMode; paths: string[] } | null> {
+    const sys = await api.clipboardReadFiles().catch(() => [] as string[]);
+    const same = (a: string[], b: string[]) => a.length === b.length && a.every((x) => b.includes(x));
+    if (sys.length && !(clip && same(sys, clip.paths))) return { mode: "copy", paths: sys };
+    return clip;
+  }
+
   async function paste() {
-    if (!clip || S.error) return;
-    const { mode, paths } = clip;
+    if (S.error) return;
+    const src = await clipboardSource();
+    if (!src) return void toast("Nothing to paste");
+    const { mode, paths } = src;
     const out = await runTransfer(paths, S.path, mode === "cut" ? "move" : "copy");
     if (!out) return;
-    if (mode === "cut") clip = null;
+    if (mode === "cut") {
+      movePaths(paths.map((p, i) => [p, out[i]] as [string, string]));
+      tags = getTags();
+      pins = getPins();
+      clip = null;
+    }
     await reload(out);
     toast(`${mode === "cut" ? "Moved" : "Pasted"} ${label(out)}`);
+  }
+
+  async function copyPaths() {
+    const paths = selected();
+    const text = (paths.length ? paths : [S.path]).join("\n");
+    await api.clipboardWriteText(text).then(() => toast(paths.length > 1 ? "Copied paths" : "Copied path"), fail);
+  }
+
+  function tagSel(color: string | null) {
+    const paths = selected();
+    if (!paths.length) return;
+    setTag(paths, color);
+    tags = getTags();
+    refresh(false);
+  }
+
+  function pinPath(path: string) {
+    const added = togglePin(path);
+    pins = getPins();
+    renderSidebar();
+    toast(added ? `Pinned “${baseName(path)}”` : `Unpinned “${baseName(path)}”`);
   }
 
   async function duplicate() {
@@ -495,6 +543,9 @@ export function startApp(frame: Frame, os: Os, toast: Toast): void {
         try {
           const np = await api.rename(entry.path, name);
           if (clip) clip.paths = clip.paths.map((p) => (p === entry.path ? np : p));
+          movePaths([[entry.path, np]]);
+          tags = getTags();
+          pins = getPins();
           await reload([np]);
         } catch (e) {
           fail(e);
@@ -544,6 +595,9 @@ export function startApp(frame: Frame, os: Os, toast: Toast): void {
     if (!ok) return;
     try {
       await api.deletePermanently(paths);
+      forgetPaths(paths);
+      tags = getTags();
+      pins = getPins();
       toast(`Deleted ${label(paths)}`);
     } catch (e) {
       fail(e);
@@ -558,6 +612,144 @@ export function startApp(frame: Frame, os: Os, toast: Toast): void {
 
   // Another app changed the open folder: refresh in place, keeping the selection.
   void api.onDirChanged((p) => { if (p === S.path && !renaming) void reload(); }).catch(() => {});
+
+  // ---------- actions (menu bar, right-click menu) ----------
+  const placePath = (id: string) => S.places?.places.find((p) => p.id === id)?.path;
+  function runAction(id: string) {
+    const [name, arg] = id.split(":");
+    const go = (p?: string) => { if (p) void navigate(p); };
+    const actions: Record<string, () => void> = {
+      open: () => { const s = byPath.get(S.sel.anchor ?? ""); if (s) open(s); },
+      reveal: () => void revealSel(),
+      "reveal-folder": () => void api.reveal(S.path).catch(fail),
+      "new-folder": () => void newItem("dir"),
+      "new-file": () => void newItem("doc"),
+      rename: startRename,
+      duplicate: () => void duplicate(),
+      "copy-path": () => void copyPaths(),
+      trash: () => void trashSel(),
+      "delete-forever": () => void deleteForever(),
+      cut: () => setClip("cut"),
+      copy: () => setClip("copy"),
+      paste: () => void paste(),
+      "select-all": () => {
+        const a = document.activeElement;
+        if (a instanceof HTMLInputElement) a.select();
+        else { S.sel = selectAll(S.visible.map((x) => x.path)); syncSelection(); }
+      },
+      find: () => { root.classList.add("searching"); $<HTMLInputElement>("#q").focus(); },
+      view: () => setView(arg as View),
+      "view-grid": () => setView("grid"),
+      "view-list": () => setView("list"),
+      "view-compact": () => setView("compact"),
+      sort: () => { S.dir = S.sort === arg ? (-S.dir as 1 | -1) : 1; S.sort = arg as SortKey; refresh(false); },
+      bigger: () => setSize(S.size + 8),
+      smaller: () => setSize(S.size - 8),
+      hidden: toggleHidden,
+      info: () => frame.toggleInfo(),
+      refresh: () => void reload(),
+      back: goBack,
+      forward: goFwd,
+      up: goUp,
+      "go-home": () => go(S.places?.home),
+      "go-desktop": () => go(placePath("desktop")),
+      "go-documents": () => go(placePath("documents")),
+      "go-downloads": () => go(placePath("downloads")),
+      "go-to": editPath,
+      tag: () => tagSel(arg === "none" ? null : arg),
+      pin: () => { const s = selected(); pinPath(s.length === 1 ? s[0] : S.path); },
+      unpin: () => pinPath(arg),
+      "open-pin": () => go(arg),
+    };
+    actions[name]?.();
+  }
+  void api.onMenu((id) => { if (!renaming) runAction(id); }).catch(() => {});
+
+  // Menu-bar Cut / Copy / Paste clicks reach the page as clipboard events.
+  const notTyping = (e: Event) => !(e.target as Element).closest?.("input, textarea");
+  document.addEventListener("copy", (e) => { if (notTyping(e) && selected().length) { e.preventDefault(); setClip("copy"); } });
+  document.addEventListener("cut", (e) => { if (notTyping(e) && selected().length) { e.preventDefault(); setClip("cut"); } });
+  document.addEventListener("paste", (e) => { if (notTyping(e)) { e.preventDefault(); void paste(); } });
+
+  const sc = (id: string) => labelFor(id, S.os);
+  function fileMenu(): MenuEntry[] {
+    const sel = S.visible.filter((x) => S.sel.set.has(x.path));
+    const one = sel.length === 1;
+    const folder = one && sel[0].kind === "dir";
+    const tagged = sel.length > 0 && sel.every((x) => tags[x.path]);
+    return [
+      { id: "open", label: "Open", shortcut: sc("open"), disabled: !one },
+      { id: "reveal", label: revealLabel(S.os), shortcut: sc("reveal") },
+      { sep: true },
+      { id: "cut", label: "Cut", shortcut: sc("cut") },
+      { id: "copy", label: "Copy", shortcut: sc("copy") },
+      { id: "paste", label: "Paste", shortcut: sc("paste") },
+      { id: "duplicate", label: "Duplicate", shortcut: sc("duplicate") },
+      { id: "rename", label: "Rename", shortcut: sc("rename"), disabled: !one },
+      { sep: true },
+      {
+        label: "Tag",
+        chips: [
+          ...TAG_COLORS.map((c, i) => ({ id: `tag:${c}`, color: c, aria: `Tag colour ${i + 1}`, on: sel.every((x) => tags[x.path] === c) })),
+          ...(tagged ? [{ id: "tag:none", label: "None", aria: "Remove tag" }] : []),
+        ],
+      },
+      { id: "pin", label: folder && pins.includes(sel[0].path) ? "Unpin from sidebar" : "Pin to sidebar", disabled: !folder },
+      { id: "copy-path", label: sel.length > 1 ? "Copy paths" : "Copy path", shortcut: sc("copy-path") },
+      { sep: true },
+      { id: "trash", label: "Move to Trash", shortcut: sc("trash"), danger: true },
+      { id: "delete-forever", label: "Delete forever…", shortcut: sc("delete-forever"), danger: true },
+    ];
+  }
+  function folderMenu(): MenuEntry[] {
+    return [
+      { id: "new-folder", label: "New folder", shortcut: sc("new-folder"), disabled: !!S.error },
+      { id: "new-file", label: "New file", shortcut: sc("new-file"), disabled: !!S.error },
+      { id: "paste", label: "Paste", shortcut: sc("paste"), disabled: !!S.error },
+      { sep: true },
+      { label: "View", chips: (["grid", "list", "compact"] as View[]).map((v) => ({ id: `view:${v}`, label: v[0].toUpperCase() + v.slice(1), aria: `${v} view`, on: S.view === v })) },
+      { label: "Sort", chips: (["name", "date", "size", "kind"] as SortKey[]).map((k) => ({ id: `sort:${k}`, label: k[0].toUpperCase() + k.slice(1), aria: `Sort by ${k}`, on: S.sort === k })) },
+      { id: "hidden", label: "Show hidden files", shortcut: sc("hidden"), checked: S.hidden },
+      { sep: true },
+      { id: "refresh", label: "Refresh", shortcut: sc("refresh") },
+      { id: "reveal-folder", label: revealLabel(S.os) },
+      { id: "pin", label: pins.includes(S.path) ? "Unpin this folder" : "Pin this folder" },
+      { id: "copy-path", label: "Copy path" },
+    ];
+  }
+
+  files.addEventListener("contextmenu", (e) => {
+    e.preventDefault();
+    if (renaming) return;
+    const el = (e.target as Element).closest<HTMLElement>(".it");
+    if (el) {
+      if (!S.sel.set.has(el.dataset.p!)) { S.sel = { set: new Set([el.dataset.p!]), anchor: el.dataset.p! }; syncSelection(); }
+      openMenu(fileMenu(), e.clientX, e.clientY, runAction);
+    } else {
+      S.sel = emptySelection();
+      syncSelection();
+      openMenu(folderMenu(), e.clientX, e.clientY, runAction);
+    }
+  });
+  $("#pins").addEventListener("contextmenu", (e) => {
+    const b = (e.target as Element).closest<HTMLElement>("[data-pin]");
+    if (!b) return;
+    e.preventDefault();
+    const p = b.dataset.pin!;
+    openMenu([
+      { id: `open-pin:${p}`, label: "Open" },
+      { id: `unpin:${p}`, label: "Unpin from sidebar" },
+    ], e.clientX, e.clientY, runAction);
+  });
+  // No browser menu anywhere else (text fields keep theirs for spelling and paste).
+  document.addEventListener("contextmenu", (e) => { if (!(e.target as Element).closest("input, textarea")) e.preventDefault(); });
+
+  function menuFromKeyboard() {
+    if (isMenuOpen()) return closeMenu();
+    const el = S.sel.anchor ? files.querySelector<HTMLElement>(`.it[data-p="${CSS.escape(S.sel.anchor)}"]`) : null;
+    const r = (el ?? files).getBoundingClientRect();
+    openMenu(el ? fileMenu() : folderMenu(), r.left + 24, r.top + 24, runAction);
+  }
 
   // ---------- start ----------
   api.places().then(

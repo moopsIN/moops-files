@@ -34,6 +34,7 @@ const frameHtml = (os: Os) =>
   titlebarHtml(os) +
   `<nav class="card side" id="side" aria-label="Places">
     <h2>Places</h2><div class="nav" id="places"></div>
+    <div class="sub" id="pins-h" hidden>Pinned</div><div class="nav" id="pins"></div>
     <div class="sub">Drives</div><div class="nav" id="drives"></div>
   </nav>
   <main class="card files-card">
