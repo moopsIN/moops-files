@@ -13,7 +13,7 @@ import { forgetPaths, getFolderView, movePaths, setFolderView, setTag, TAG_COLOR
 import type { SettingsStore } from "./settings";
 import { closeThemePanel, openThemePanel } from "./ui/themepanel";
 import { mountSettingsPage } from "./ui/settingspage";
-import { BADGES, binIcon, driveIcon, esc, type Emblem, fileIcon, folderIcon, KINDS } from "./ui/icons";
+import { BADGES, binIcon, driveIcon, esc, type Emblem, fileIcon, folderIcon, KINDS, UI } from "./ui/icons";
 import { confirmDialog } from "./ui/confirm";
 import { moops } from "./ui/mascot";
 import { closeMenu, isMenuOpen, openMenu, type MenuEntry } from "./ui/contextmenu";
@@ -362,10 +362,12 @@ export function startApp(frame: Frame, os: Os, toast: Toast, store: SettingsStor
       const e = sel[0];
       c.innerHTML = `<h2>In the Trash</h2><div class="ttl">${esc(e.name)}</div>
         <dl>${row("Kind", KINDS[e.kind].label)}${row("Size", e.kind === "dir" ? "—" : fmtSize(e.size))}${row("Deleted", fmtDate(e.modified))}${row("From", trashOrigin.get(e.path) ?? "—")}</dl>`;
+      foldable(c, e.name);
     } else if (sel.length === 1) {
       const e = sel[0];
       c.innerHTML = `<h2>Selection</h2><div class="ttl">${esc(e.name)}</div>
         <dl>${row("Kind", KINDS[e.kind].label + (e.isSymlink ? " (link)" : "") + (e.readonly ? " · read-only" : ""))}${row("Size", e.kind === "dir" ? "…" : fmtSize(e.size))}${row("Modified", fmtDate(e.modified))}</dl>`;
+      foldable(c, e.name);
       if (e.kind === "dir") {
         api.countItems(e.path).then(
           (n) => { if (token === infoToken) c.querySelectorAll("dd")[1].textContent = `${n} ${n === 1 ? "item" : "items"}`; },
@@ -377,22 +379,54 @@ export function startApp(frame: Frame, os: Os, toast: Toast, store: SettingsStor
       const folders = sel.filter((e) => e.kind === "dir").length;
       c.innerHTML = `<h2>Selection</h2><div class="ttl">${sel.length} items selected</div>
         <dl>${row("Files size", fmtSize(total))}${row("Folders", String(folders))}</dl>`;
+      foldable(c, `${sel.length} items`);
     } else if (inTrash()) {
       c.innerHTML = `<h2>Trash</h2><div class="ttl">Trash</div>
         <dl>${row("Items", String(S.visible.length))}${row("Files size", fmtSize(S.visible.reduce((a, e) => a + e.size, 0)))}</dl>`;
+      foldable(c, `${S.visible.length} ${S.visible.length === 1 ? "item" : "items"}`);
     } else {
       const name = crumbs(S.path, S.places?.home ?? "", S.os).at(-1)?.label ?? S.path;
       const files = S.visible.filter((e) => e.kind !== "dir");
       c.innerHTML = `<h2>This folder</h2><div class="ttl">${esc(name)}</div>
         <dl>${row("Items", String(S.visible.length))}${row("Files size", fmtSize(files.reduce((a, e) => a + e.size, 0)))}${row("Where", S.path)}</dl>`;
+      foldable(c, name);
     }
   }
+
+  // ---------- short windows: This folder / Storage fold to one line (user request 2026-12-15) ----------
+  const shortWindow = matchMedia("(max-height: 800px)");
+  const unfolded = new Set<string>(); // cards the user opened (this session)
+  /** Add a one-line summary and a fold toggle to a freshly rendered info card. */
+  function foldable(c: HTMLElement, summary: string) {
+    const h = c.querySelector("h2");
+    if (!h) return;
+    const title = h.firstChild?.textContent?.trim() ?? "";
+    const sum = Object.assign(document.createElement("span"), { className: "csum", textContent: summary });
+    h.append(sum);
+    h.insertAdjacentHTML("beforeend", `<button type="button" class="ctog" aria-controls="${c.id}" aria-label="${esc(title)} details">${UI.chev}</button>`);
+    applyFold(c);
+  }
+  function applyFold(c: HTMLElement) {
+    const short = shortWindow.matches;
+    const folded = short && !unfolded.has(c.id);
+    c.classList.toggle("foldable", short);
+    c.classList.toggle("folded", folded);
+    c.querySelector(".ctog")?.setAttribute("aria-expanded", String(!folded));
+  }
+  $("#info").addEventListener("click", (e) => {
+    const h = (e.target as Element).closest(".foldable > h2");
+    const c = h?.parentElement;
+    if (!c) return;
+    if (unfolded.has(c.id)) unfolded.delete(c.id); else unfolded.add(c.id);
+    applyFold(c);
+  });
+  shortWindow.addEventListener("change", () => [$("#selc"), $("#storec")].forEach(applyFold));
 
   async function updateStorage() {
     if (inTrash()) return; // keep showing the last drive
     const d = await api.storage(S.path).catch(() => null);
     const c = $("#storec");
-    if (!d) { c.innerHTML = `<h2>Storage</h2><p class="mut">No drive information.</p>`; storagePath = ""; return; }
+    if (!d) { c.innerHTML = `<h2>Storage</h2><p class="mut">No drive information.</p>`; storagePath = ""; foldable(c, "—"); return; }
     if (d.path === storagePath) return;
     storagePath = d.path;
     const used = d.total - d.available;
@@ -401,6 +435,7 @@ export function startApp(frame: Frame, os: Os, toast: Toast, store: SettingsStor
       <div class="big">${esc(fmtSize(used))}<small>of ${esc(fmtSize(d.total))} used · ${esc(fmtSize(d.available))} free</small></div>
       <div class="mrow"><div class="meter" role="meter" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100" aria-label="Used space"><i style="width:${pct}%;background:${pct > 90 ? "var(--acc)" : "var(--p5)"}"></i></div>
       <p class="note">${pct}% full</p></div>`;
+    foldable(c, `${fmtSize(d.available)} free`);
   }
 
   // ---------- view + size ----------
@@ -514,7 +549,7 @@ export function startApp(frame: Frame, os: Os, toast: Toast, store: SettingsStor
     html.toggle("motion-reduce", st.motion === "reduce");
     html.toggle("dense", st.density === "compact");
     frame.toggleSide(st.sidebarCollapsed);
-    if (S.path) { refresh(false); updateStorage(); }
+    if (S.path) { refresh(false); storagePath = ""; void updateStorage(); } // redraw Storage too (units may have changed)
   }
 
   function columns(): number {

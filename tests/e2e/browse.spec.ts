@@ -90,7 +90,7 @@ test("selection: click, toggle, range, select all, arrows, Enter opens", async (
   await page.keyboard.press("ControlOrMeta+a");
   await expect(page.locator("#st")).toContainText("8 selected");
   await page.keyboard.press("Escape");
-  await expect(page.locator("#selc h2")).toHaveText("This folder");
+  await expect(page.locator("#selc h2")).toHaveText(/^This folder/) // (a folded-card summary may follow in short windows);
   await page.locator("#files").focus();
   await page.keyboard.press("ArrowDown"); // first item
   await page.keyboard.press("ArrowRight");

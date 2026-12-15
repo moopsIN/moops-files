@@ -69,5 +69,5 @@ test("the info card has details only, no preview box", async ({ page }) => {
   await tile(page, "todo.md").click();
   await expect(page.locator("#selc .ttl")).toHaveText("todo.md");
   await expect(page.locator("#selc dl")).toContainText("Document");
-  await expect(page.locator("#selc .ic, #selc svg")).toHaveCount(0);
+  await expect(page.locator("#selc .ic, #selc :not(.ctog) > svg")).toHaveCount(0); // the fold arrow is the only icon
 });

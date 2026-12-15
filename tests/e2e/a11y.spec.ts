@@ -83,3 +83,9 @@ test("every Settings section has no violations (light), and two in dark", async 
   if (v.length) found.search = v;
   expect(found).toEqual({});
 });
+
+test("a short window with folded info cards has no violations", async ({ page }) => {
+  await page.setViewportSize({ width: 1000, height: 640 });
+  await expect(page.locator("#storec .ctog")).toBeVisible();
+  expect(await scan(page)).toEqual([]);
+});

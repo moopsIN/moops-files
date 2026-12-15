@@ -240,9 +240,29 @@ dt { color: var(--mute); } dd { font-weight: 600; text-align: right; overflow-wr
 .meter i { height: 100%; border-right: var(--bw) solid var(--line); transform-origin: left; animation: grow 0.8s var(--spring) both; }
 @keyframes grow { from { transform: scaleX(0); } }
 .note { font-size: 13px; color: var(--mute); margin-top: 10px; }
+/* Short windows: This folder / Storage fold to a one-line summary; click the header to open them. */
+.ctog, .csum { display: none; }
+.foldable > h2 { cursor: pointer; user-select: none; -webkit-user-select: none; }
+.foldable .ctog {
+  display: grid; place-items: center; width: 24px; height: 24px; flex: none; padding: 0; margin-left: 4px;
+  border: 0; border-radius: 7px; background: none; color: var(--mute); cursor: pointer; transition: background 0.12s;
+}
+.foldable > h2:hover .ctog { background: var(--tint); color: var(--ink); }
+.foldable .ctog svg { width: 14px; height: 14px; stroke-width: 3; transition: transform 0.2s var(--spring); }
+.folded .ctog svg { transform: rotate(-90deg); }
+.info > .card.folded { padding-top: 10px; padding-bottom: 10px; }
+.folded > h2 { margin-bottom: 0; }
+.folded > h2 .pill { display: none; }
+.folded .csum { display: block; margin-left: auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; font-weight: 700; color: var(--ink); }
+.info > .card.folded > :not(h2) { display: none; }
+#storec.folded > :not(h2) { display: none; } /* beats the compact #storec rules below */
+#storec.folded { padding: 10px 16px; }
+#storec.folded > h2 { margin-bottom: 0; }
+.info > .card.foldable:not(.folded) > h2 + * { animation: pop 0.25s var(--spring); }
+
 /* Short windows: a compact Storage card (user request 2026-12-15): smaller figure, one-line
    details, thinner meter with the percentage beside it. */
-@media (max-height: 820px) {
+@media (max-height: 800px) {
   #storec { padding: 12px 14px; }
   #storec h2 { margin-bottom: 6px; }
   #storec .big { font-size: 22px; }
