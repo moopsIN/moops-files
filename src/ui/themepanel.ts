@@ -90,12 +90,14 @@ export function openThemePanel(o: ThemePanelOptions): void {
       ? document.activeElement.dataset.color ?? document.activeElement.dataset.num ?? document.activeElement.dataset.pastel ?? null
       : null;
     panel.innerHTML = `
-      <div class="tabs" role="tablist">
-        <button type="button" role="tab" aria-selected="${tab === "theme"}" data-tab="theme">Theme</button>
-        <button type="button" role="tab" aria-selected="${tab === "settings"}" data-tab="settings">Settings</button>
+      <div class="tabs">
+        <div role="tablist" aria-label="Theme and settings">
+          <button type="button" role="tab" id="tp-tab-theme" aria-controls="tp-panel" aria-selected="${tab === "theme"}" tabindex="${tab === "theme" ? 0 : -1}" data-tab="theme">Theme</button>
+          <button type="button" role="tab" id="tp-tab-settings" aria-controls="tp-panel" aria-selected="${tab === "settings"}" tabindex="${tab === "settings" ? 0 : -1}" data-tab="settings">Settings</button>
+        </div>
         <button type="button" class="pill x" data-act="close" aria-label="Close">✕</button>
       </div>
-      <div role="tabpanel">${tab === "theme" ? themeTab() : settingsTab()}</div>`;
+      <div role="tabpanel" id="tp-panel" aria-labelledby="tp-tab-${tab}">${tab === "theme" ? themeTab() : settingsTab()}</div>`;
     if (focused) panel.querySelector<HTMLElement>(`[data-color="${focused}"],[data-num="${focused}"],[data-pastel="${focused}"]`)?.focus();
     if (naming) panel.querySelector<HTMLInputElement>("#theme-name")?.focus();
   }
@@ -187,6 +189,15 @@ export function openThemePanel(o: ThemePanelOptions): void {
   const onDown = (e: MouseEvent) => {
     if (!panel.contains(e.target as Node) && !o.button.contains(e.target as Node) && !(e.target as Element).closest?.(".modal-back")) close();
   };
+  panel.addEventListener("keydown", (e) => {
+    const t = e.target as HTMLElement;
+    if (t.getAttribute("role") !== "tab" || (e.key !== "ArrowLeft" && e.key !== "ArrowRight")) return;
+    e.preventDefault();
+    tab = tab === "theme" ? "settings" : "theme";
+    naming = false;
+    render();
+    panel.querySelector<HTMLElement>(`[data-tab="${tab}"]`)?.focus();
+  });
   const onKey = (e: KeyboardEvent) => {
     if (e.key === "Escape" && !naming) { e.stopPropagation(); close(); o.button.focus(); }
     if (e.key === "Escape" && naming) { e.stopPropagation(); naming = false; render(); }

@@ -248,6 +248,7 @@ dt { color: var(--mute); } dd { font-weight: 600; text-align: right; overflow-wr
 /* ---------- theme & settings panel ---------- */
 .pop { position: fixed; z-index: 60; width: min(320px, calc(100% - 20px)); max-height: calc(100% - 80px); overflow: auto; padding: 14px; box-shadow: calc(var(--d) + 1px) calc(var(--d) + 1px) 0 var(--sh); transform-origin: top right; animation: drop 0.26s var(--spring); }
 .tabs { display: flex; align-items: center; gap: 4px; margin-bottom: 12px; }
+.tabs [role="tablist"] { display: flex; gap: 4px; }
 .tabs [role="tab"] { border: 0; background: none; padding: 4px 10px; border-radius: 99px; font-size: 14px; font-weight: 700; color: var(--mute); cursor: pointer; }
 .tabs [role="tab"][aria-selected="true"] { background: var(--acc); color: var(--on); }
 .tabs .x { margin-left: auto; cursor: pointer; }
