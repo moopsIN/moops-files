@@ -85,7 +85,7 @@ test("pin a folder to the sidebar, open it from there, then unpin", async ({ pag
   await pin.click({ button: "right" });
   await item(page, "Unpin from sidebar").click();
   await expect(page.locator("#pins button")).toHaveCount(0);
-  await expect(page.locator("#pins-h")).toBeHidden();
+  await expect(page.locator("#grp-pins")).toBeHidden();
 });
 
 test("empty-space menu: new folder and hidden files; view and sort stay in the toolbar", async ({ page }) => {
