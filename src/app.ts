@@ -444,6 +444,10 @@ export function startApp(frame: Frame, os: Os, toast: Toast, store: SettingsStor
     void api.clipboardWriteFiles(paths).catch(() => {}); // other apps can paste too; in-app paste still works
     refresh(false);
     toast(`${mode === "cut" ? "Cut" : "Copied"} ${label(paths)}`);
+    const st2 = $("#st2");
+    st2.classList.remove("bump");
+    void st2.offsetWidth; // restart the nudge animation
+    st2.classList.add("bump");
   }
 
   let opId = 0;
