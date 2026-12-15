@@ -124,6 +124,7 @@ export interface Theme {
   folder: string;
   radius: number; // 0–24
   shadow: number; // 0–6
+  mascot: string; // Moops' colour
 }
 
 export type Appearance = "auto" | "light" | "dark";
@@ -139,6 +140,7 @@ export interface Settings {
   lastFolder: string | null;
   showHidden: boolean;
   confirmTrash: boolean;
+  showMascot: boolean;
   tags: Record<string, string>;
   pins: string[];
 }

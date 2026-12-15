@@ -17,6 +17,8 @@ pub struct Theme {
     pub folder: String,
     pub radius: f32,
     pub shadow: f32,
+    /// Moops the mascot's colour.
+    pub mascot: String,
 }
 
 impl Default for Theme {
@@ -31,6 +33,7 @@ impl Default for Theme {
             folder: "#ffd166".into(),
             radius: 14.0,
             shadow: 1.5,
+            mascot: "#5f7d3a".into(),
         }
     }
 }
@@ -54,7 +57,7 @@ impl Theme {
         if self.pastels.len() != 5 {
             return bad("needs exactly 5 pastels");
         }
-        if ![&self.ground, &self.accent, &self.folder]
+        if ![&self.ground, &self.accent, &self.folder, &self.mascot]
             .into_iter()
             .chain(&self.pastels)
             .all(|c| is_hex(c))
@@ -78,6 +81,7 @@ impl Theme {
         fix(&mut self.ground, &d.ground);
         fix(&mut self.accent, &d.accent);
         fix(&mut self.folder, &d.folder);
+        fix(&mut self.mascot, &d.mascot);
         if self.pastels.len() != 5 {
             self.pastels = d.pastels.clone();
         }
@@ -117,6 +121,8 @@ pub struct Settings {
     pub last_folder: Option<String>,
     pub show_hidden: bool,
     pub confirm_trash: bool,
+    /// Show Moops the mascot (when the window has room).
+    pub show_mascot: bool,
     pub tags: BTreeMap<String, String>,
     pub pins: Vec<String>,
 }
@@ -134,6 +140,7 @@ impl Default for Settings {
             last_folder: None,
             show_hidden: false,
             confirm_trash: false,
+            show_mascot: true,
             tags: BTreeMap::new(),
             pins: Vec::new(),
         }
@@ -283,6 +290,20 @@ mod tests {
     fn missing_file_gives_defaults() {
         let d = tempdir().unwrap();
         assert_eq!(load(d.path()), (Settings::default(), false));
+    }
+
+    #[test]
+    fn older_files_get_moops_defaults() {
+        let d = tempdir().unwrap();
+        fs::write(
+            d.path().join("settings.json"),
+            r##"{"theme":{"name":"Old","accent":"#123456"}}"##,
+        )
+        .unwrap();
+        let (s, _) = load(d.path());
+        assert!(s.show_mascot);
+        assert_eq!(s.theme.mascot, "#5f7d3a");
+        assert_eq!(s.theme.accent, "#123456");
     }
 
     #[test]

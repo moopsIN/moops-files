@@ -2,7 +2,7 @@
 import type { Appearance, Theme } from "./api";
 
 const P = (name: string, ground: string, pastels: string[], accent: string, folder: string): Theme =>
-  ({ name, ground, pastels, accent, folder, radius: 14, shadow: 1.5 });
+  ({ name, ground, pastels, accent, folder, radius: 14, shadow: 1.5, mascot: "#5f7d3a" });
 
 export const PRESETS: Theme[] = [
   P("Sherbet", "#ffe9d9", ["#ffc8dd", "#bde0fe", "#caf0c4", "#fff1a6", "#dcc8ff"], "#ff5d8f", "#ffd166"),
@@ -32,6 +32,7 @@ export function applyTheme(t: Theme, appearance: Appearance, root: HTMLElement =
   s.setProperty("--fold", t.folder);
   s.setProperty("--r", `${t.radius}px`);
   s.setProperty("--d", `${t.shadow}px`);
+  s.setProperty("--moops", t.mascot || "#5f7d3a");
   if (appearance === "auto") root.removeAttribute("data-theme");
   else root.dataset.theme = appearance;
 }
@@ -64,6 +65,7 @@ export function contrastWarnings(t: Theme): string[] {
   return checks.filter(([, c]) => contrast(c, INK) < MIN_CONTRAST).map(([name]) => name);
 }
 
+/** Same look (ignores the name and Moops' colour, which presets don't set). */
 export const sameTheme = (a: Theme, b: Theme) =>
   a.ground === b.ground && a.accent === b.accent && a.folder === b.folder && a.radius === b.radius && a.shadow === b.shadow &&
   a.pastels.every((c, i) => c === b.pastels[i]);
