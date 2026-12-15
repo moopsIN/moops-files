@@ -9,6 +9,7 @@ export const KINDS: Record<Kind, { label: string; fill: string }> = {
   doc: { label: "Document", fill: "var(--p2)" },
   pdf: { label: "PDF", fill: "var(--p1)" },
   code: { label: "Code", fill: "var(--p3)" },
+  script: { label: "Script", fill: "var(--p3)" },
   zip: { label: "Archive", fill: "var(--p4)" },
   audio: { label: "Audio", fill: "var(--p5)" },
   video: { label: "Video", fill: "var(--p5)" },
@@ -56,7 +57,12 @@ const SHAPES: Record<Exclude<Kind, "dir">, Pair> = {
     (f) => `<path d="M6 16l18-9 18 9v26l-18 9-18-9z" fill="${f}" stroke="${K}" stroke-width="2.4" stroke-linejoin="round"/>` + st('<path d="M6 16l18 9 18-9M24 25v26M15 11.5l18 9"/>'),
     (f) => `<path d="M6 16l18-9 18 9v26l-18 9-18-9z" fill="${f}" stroke="${K}" stroke-width="3.4" stroke-linejoin="round"/>` + st('<path d="M6 16l18 9 18-9M24 25v26"/>', 3.2),
   ],
+  // Code: curly braces (chosen 2026-12-15; the terminal read as "terminal", so it went to scripts)
   code: [
+    (f) => `<path d="M19 6c-6 0-7 3-7 8v6c0 4-2 6-6 8 4 2 6 4 6 8v6c0 5 1 8 7 8v-6c-2 0-2-1-2-3v-6c0-4-1.5-6.5-4-7 2.5-.5 4-3 4-7v-6c0-2 0-3 2-3z" fill="${f}" stroke="${K}" stroke-width="2.4" stroke-linejoin="round"/><path d="M29 6c6 0 7 3 7 8v6c0 4 2 6 6 8-4 2-6 4-6 8v6c0 5-1 8-7 8v-6c2 0 2-1 2-3v-6c0-4 1.5-6.5 4-7-2.5-.5-4-3-4-7v-6c0-2 0-3-2-3z" fill="${f}" stroke="${K}" stroke-width="2.4" stroke-linejoin="round"/>` + ink('<circle cx="24" cy="28" r="2.6"/>'),
+    (f) => `<path d="M19 6c-6 0-7 3-7 8v6c0 4-2 6-6 8 4 2 6 4 6 8v6c0 5 1 8 7 8v-6c-2 0-2-1-2-3v-6c0-4-1.5-6.5-4-7 2.5-.5 4-3 4-7v-6c0-2 0-3 2-3z" fill="${f}" stroke="${K}" stroke-width="3.2" stroke-linejoin="round"/><path d="M29 6c6 0 7 3 7 8v6c0 4 2 6 6 8-4 2-6 4-6 8v6c0 5-1 8-7 8v-6c2 0 2-1 2-3v-6c0-4 1.5-6.5 4-7-2.5-.5-4-3-4-7v-6c0-2 0-3-2-3z" fill="${f}" stroke="${K}" stroke-width="3.2" stroke-linejoin="round"/>`,
+  ],
+  script: [
     (f) => `<rect x="4" y="9" width="40" height="36" rx="4" fill="${f}" stroke="${K}" stroke-width="2.4"/>` + st('<path d="M4 17h40"/><path d="M12 26l6 5-6 5M22 37h12"/>') + ink('<circle cx="9" cy="13" r="1.4"/><circle cx="13.5" cy="13" r="1.4"/>'),
     (f) => `<rect x="4" y="9" width="40" height="36" rx="5" fill="${f}" stroke="${K}" stroke-width="3.4"/>` + st('<path d="M12 22l8 6-8 6M24 36h12"/>', 3.6),
   ],

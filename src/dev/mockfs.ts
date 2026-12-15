@@ -54,7 +54,7 @@ const TREE: Node = dir({
         // One of each kind, for looking at the icon set.
         "Every kind": dir({
           "photo.jpg": f("img", 2 * MB), "song.mp3": f("audio", 5 * MB), "clip.mp4": f("video", 40 * MB), "bundle.zip": f("zip", 9 * MB),
-          "main.rs": f("code", 6 * KB), "Budget.xlsx": f("sheet", 90 * KB), "CV.pdf": f("pdf", 200 * KB), "installer.dmg": f("disk", 300 * MB),
+          "main.rs": f("code", 6 * KB), "build.sh": f("script", 1 * KB), "Budget.xlsx": f("sheet", 90 * KB), "CV.pdf": f("pdf", 200 * KB), "installer.dmg": f("disk", 300 * MB),
           "notes.txt": f("doc", 3 * KB), "Pitch.key": f("slides", 12 * MB), "Archivo.ttf": f("font", 300 * KB), "chair.blend": f("model", 8 * MB),
           "novel.epub": f("ebook", 2 * MB), "Tool.exe": f("app", 30 * MB), "cache.sqlite": f("database", 4 * MB), "server.pem": f("key", 2 * KB),
           "trip.ics": f("calendar", 2 * KB), "sam.vcf": f("contact", 1 * KB), "invoice.eml": f("email", 50 * KB), "index.html": f("web", 12 * KB),

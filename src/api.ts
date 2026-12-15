@@ -4,7 +4,7 @@ import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { open as openDialog, save as saveDialog } from "@tauri-apps/plugin-dialog";
 
 export type Kind =
-  | "dir" | "img" | "doc" | "pdf" | "code" | "zip" | "audio" | "video" | "sheet" | "disk"
+  | "dir" | "img" | "doc" | "pdf" | "code" | "script" | "zip" | "audio" | "video" | "sheet" | "disk"
   | "slides" | "font" | "model" | "ebook" | "app" | "database" | "key" | "calendar" | "contact" | "email" | "web"
   | "other";
 

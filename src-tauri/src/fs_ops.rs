@@ -15,6 +15,8 @@ pub enum Kind {
     Doc,
     Pdf,
     Code,
+    /// Shell scripts (.sh, .ps1, .bat …): terminal icon.
+    Script,
     Zip,
     Audio,
     Video,
@@ -49,9 +51,9 @@ pub fn kind_for(name: &str, is_dir: bool) -> Kind {
         "txt" | "md" | "rtf" | "doc" | "docx" | "odt" | "pages" | "tex" | "log" => Kind::Doc,
         "pdf" => Kind::Pdf,
         "rs" | "ts" | "tsx" | "js" | "jsx" | "mjs" | "py" | "rb" | "go" | "java" | "kt"
-        | "swift" | "c" | "h" | "cpp" | "hpp" | "cs" | "php" | "sh" | "zsh" | "bash" | "ps1"
-        | "css" | "scss" | "json" | "toml" | "yaml" | "yml" | "xml" | "sql" | "lua" | "vue"
-        | "svelte" => Kind::Code,
+        | "swift" | "c" | "h" | "cpp" | "hpp" | "cs" | "php" | "css" | "scss" | "json" | "toml"
+        | "yaml" | "yml" | "xml" | "sql" | "lua" | "vue" | "svelte" => Kind::Code,
+        "sh" | "zsh" | "bash" | "fish" | "ps1" | "bat" | "cmd" | "command" => Kind::Script,
         "zip" | "tar" | "gz" | "tgz" | "bz2" | "xz" | "7z" | "rar" | "zst" => Kind::Zip,
         "mp3" | "wav" | "flac" | "aac" | "m4a" | "ogg" | "opus" | "aiff" | "mid" => Kind::Audio,
         "mp4" | "mov" | "mkv" | "avi" | "webm" | "m4v" | "wmv" => Kind::Video,
@@ -61,9 +63,7 @@ pub fn kind_for(name: &str, is_dir: bool) -> Kind {
         "ttf" | "otf" | "woff" | "woff2" => Kind::Font,
         "obj" | "fbx" | "stl" | "blend" | "glb" | "gltf" | "3mf" | "usdz" => Kind::Model,
         "epub" | "mobi" | "azw3" => Kind::Ebook,
-        "app" | "exe" | "msi" | "pkg" | "deb" | "rpm" | "appimage" | "apk" | "bat" | "cmd" => {
-            Kind::App
-        }
+        "app" | "exe" | "msi" | "pkg" | "deb" | "rpm" | "appimage" | "apk" => Kind::App,
         "db" | "sqlite" | "sqlite3" | "mdb" | "accdb" => Kind::Database,
         "pem" | "crt" | "cer" | "pub" | "p12" | "pfx" | "gpg" | "asc" => Kind::Key,
         "ics" => Kind::Calendar,
@@ -218,6 +218,8 @@ mod tests {
         assert_eq!(kind_for("photo.JPG", false), Kind::Img);
         assert_eq!(kind_for("notes.md", false), Kind::Doc);
         assert_eq!(kind_for("main.rs", false), Kind::Code);
+        assert_eq!(kind_for("build.sh", false), Kind::Script);
+        assert_eq!(kind_for("setup.bat", false), Kind::Script);
         assert_eq!(kind_for("a.tar.gz", false), Kind::Zip);
         assert_eq!(kind_for("Budget.xlsx", false), Kind::Sheet);
         assert_eq!(kind_for("setup.dmg", false), Kind::Disk);

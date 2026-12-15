@@ -5,8 +5,8 @@ import { BADGES, driveIcon, fileIcon, folderIcon, KINDS } from "./icons";
 const ALL = Object.keys(KINDS) as Kind[];
 
 describe("icon set (direction B)", () => {
-  it("has a label and colour for all 22 kinds", () => {
-    expect(ALL).toHaveLength(22);
+  it("has a label and colour for all 23 kinds", () => {
+    expect(ALL).toHaveLength(23);
     for (const k of ALL) expect(KINDS[k].label, k).toBeTruthy();
   });
 
