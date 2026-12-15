@@ -141,6 +141,8 @@ export interface Settings {
   showHidden: boolean;
   confirmTrash: boolean;
   showMascot: boolean;
+  sidebarCollapsed: boolean;
+  closedGroups: ("places" | "pins" | "drives")[];
   tags: Record<string, string>;
   pins: string[];
 }

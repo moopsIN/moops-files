@@ -123,6 +123,10 @@ pub struct Settings {
     pub confirm_trash: bool,
     /// Show Moops the mascot (when the window has room).
     pub show_mascot: bool,
+    /// Sidebar shown as an icon rail.
+    pub sidebar_collapsed: bool,
+    /// Sidebar groups the user closed: "places" | "pins" | "drives".
+    pub closed_groups: Vec<String>,
     pub tags: BTreeMap<String, String>,
     pub pins: Vec<String>,
 }
@@ -141,6 +145,8 @@ impl Default for Settings {
             show_hidden: false,
             confirm_trash: false,
             show_mascot: true,
+            sidebar_collapsed: false,
+            closed_groups: Vec::new(),
             tags: BTreeMap::new(),
             pins: Vec::new(),
         }
@@ -172,6 +178,9 @@ impl Settings {
         );
         self.default_size = self.default_size.clamp(40, 160);
         self.tags.retain(|_, c| is_hex(c));
+        self.closed_groups
+            .retain(|g| ["places", "pins", "drives"].contains(&g.as_str()));
+        self.closed_groups.dedup();
         self.theme = self.theme.repaired();
         self.version = 1;
         self
@@ -304,6 +313,22 @@ mod tests {
         assert!(s.show_mascot);
         assert_eq!(s.theme.mascot, "#5f7d3a");
         assert_eq!(s.theme.accent, "#123456");
+    }
+
+    #[test]
+    fn sidebar_state_defaults_and_drops_unknown_groups() {
+        let d = tempdir().unwrap();
+        let (s, _) = load(d.path());
+        assert!(!s.sidebar_collapsed);
+        assert!(s.closed_groups.is_empty());
+        fs::write(
+            d.path().join("settings.json"),
+            r#"{"sidebarCollapsed":true,"closedGroups":["drives","nope","pins"]}"#,
+        )
+        .unwrap();
+        let (s, _) = load(d.path());
+        assert!(s.sidebar_collapsed);
+        assert_eq!(s.closed_groups, ["drives", "pins"]);
     }
 
     #[test]
