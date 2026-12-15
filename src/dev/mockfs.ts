@@ -134,8 +134,8 @@ const trashStore = new Map<string, Node>([
   ["/Users/sample/Documents/old-draft.docx", { kind: "doc", size: 28 * KB, age: 3 }],
   ["/Users/sample/Pictures/blurry.jpg", { kind: "img", size: 1.8 * MB, age: 1 }],
 ]);
-const log: { opened: string[]; revealed: string[]; text: string[]; exported: string[]; saves: number; systemTrash: number } =
-  { opened: [], revealed: [], text: [], exported: [], saves: 0, systemTrash: 0 };
+const log: { opened: string[]; revealed: string[]; text: string[]; exported: string[]; saves: number; systemTrash: number; terminal: string[] } =
+  { opened: [], revealed: [], text: [], exported: [], saves: 0, systemTrash: 0, terminal: [] };
 // Settings start as the app defaults; tests can preload them through localStorage "mock:settings".
 let mockSettings: Settings = JSON.parse(localStorage.getItem("mock:settings") ?? "null") ?? {
   version: 1, appearance: "auto", defaultView: "grid", defaultSize: 88, startFolder: "home", customFolder: null, lastFolder: null,
@@ -345,6 +345,9 @@ export function installMockFs(): void {
       case "trash_empty":
         trashStore.clear();
         return null;
+      case "open_terminal":
+        log.terminal.push(a.path);
+        return new URLSearchParams(location.search).get("os") === "windows" ? "wt.exe" : "open";
       case "mark_ready":
       case "watch_dir":
       case "cancel_op":

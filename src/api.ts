@@ -72,6 +72,7 @@ export const api = {
   pickExportPath: (name: string) =>
     saveDialog({ title: "Export theme", defaultPath: `${name}.moopstheme.json`, filters: [{ name: "MoopsFiles theme", extensions: ["json"] }] }),
   markReady: () => invoke<void>("mark_ready"),
+  openTerminal: (path: string) => invoke<string>("open_terminal", { path }),
 
   // Trash button: macOS opens Finder ("native"); Windows/Linux list it in the app ("integrated")
   trashMode: () => invoke<"native" | "integrated">("trash_mode"),

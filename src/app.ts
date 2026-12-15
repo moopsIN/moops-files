@@ -506,6 +506,7 @@ export function startApp(frame: Frame, os: Os, toast: Toast, store: SettingsStor
     if ((mod && k === "backspace") || (!mod && k === "delete")) return run(() => void trashSel());
     if (k === "f2") return run(startRename);
     if (mod && e.altKey && e.code === "KeyC") return run(() => void copyPaths());
+    if (mod && e.altKey && e.code === "KeyT") return run(() => void openTerminal());
     if (e.key === "ContextMenu" || (e.shiftKey && k === "f10")) return run(menuFromKeyboard);
     if (mod && k === "c") return run(() => setClip("copy"));
     if (mod && k === "x") return run(() => setClip("cut"));
@@ -740,6 +741,13 @@ export function startApp(frame: Frame, os: Os, toast: Toast, store: SettingsStor
   // Another app changed the open folder: refresh in place, keeping the selection.
   void api.onDirChanged((p) => { if (p === S.path && !renaming) void reload(); }).catch(() => {});
 
+  /** Terminal at the selected folder (or the selected file's folder), else the open folder. */
+  async function openTerminal() {
+    if (inTrash()) return;
+    const target = selected()[0] ?? S.path;
+    await api.openTerminal(target).then((app) => toast(`Opened ${app === "open" ? "Terminal" : app.replace(/\.exe$/, "")} here`), fail);
+  }
+
   // ---------- Trash ----------
   /** macOS: Finder shows the Trash (it's privacy-protected). Windows/Linux: our own Trash view. */
   async function openTrash() {
@@ -805,6 +813,7 @@ export function startApp(frame: Frame, os: Os, toast: Toast, store: SettingsStor
       open: () => { const s = byPath.get(S.sel.anchor ?? ""); if (s) open(s); },
       reveal: () => void revealSel(),
       "reveal-folder": () => void api.reveal(S.path).catch(fail),
+      terminal: () => void openTerminal(),
       "new-folder": () => void newItem("dir"),
       "new-file": () => void newItem("doc"),
       rename: startRename,
@@ -879,6 +888,7 @@ export function startApp(frame: Frame, os: Os, toast: Toast, store: SettingsStor
     return [
       { id: "open", label: "Open", shortcut: sc("open"), disabled: !one },
       { id: "reveal", label: revealLabel(S.os), shortcut: sc("reveal") },
+      { id: "terminal", label: "Open in Terminal", shortcut: sc("terminal") },
       { sep: true },
       { id: "cut", label: "Cut", shortcut: sc("cut") },
       { id: "copy", label: "Copy", shortcut: sc("copy") },
@@ -911,6 +921,7 @@ export function startApp(frame: Frame, os: Os, toast: Toast, store: SettingsStor
       { sep: true },
       { id: "refresh", label: "Refresh", shortcut: sc("refresh") },
       { id: "reveal-folder", label: revealLabel(S.os) },
+      { id: "terminal", label: "Open in Terminal", shortcut: sc("terminal") },
       { id: "pin", label: pins.includes(S.path) ? "Unpin this folder" : "Pin this folder" },
       { id: "copy-path", label: "Copy path" },
     ];

@@ -26,6 +26,7 @@ export const SHORTCUTS: Record<string, Combo | { mac: Combo; other: Combo }> = {
   rename: { key: "F2" },
   "copy-path": { key: "C", mod: true, alt: true },
   reveal: { key: "R", mod: true, shift: true },
+  terminal: { key: "T", mod: true, alt: true },
   trash: { mac: { key: "Backspace", mod: true }, other: { key: "Delete" } },
   "delete-forever": { mac: { key: "Backspace", mod: true, alt: true }, other: { key: "Delete", shift: true } },
   hidden: { key: ".", mod: true, shift: true },
