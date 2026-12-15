@@ -14,8 +14,8 @@ h1, h2, p, ul, dl, dd { margin: 0; }
 /* ---------- layout ---------- */
 .app {
   height: 100%; display: grid; gap: 10px; padding: 0 10px 10px;
-  --side: 240px;
-  grid-template-columns: var(--side) minmax(0, 1fr) 260px;
+  --side: 240px; --info: 260px;
+  grid-template-columns: var(--side) minmax(0, 1fr) var(--info);
   transition: grid-template-columns 0.24s ease;
   grid-template-rows: 60px minmax(0, 1fr);
   grid-template-areas: "top top top" "side main info";
@@ -162,7 +162,8 @@ input[type="range"]:hover::-webkit-slider-thumb { transform: scale(1.15); }
 /* ---------- files card ---------- */
 .files-card { display: flex; flex-direction: column; padding: 0; overflow: hidden; }
 .bar { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-bottom: 1px solid var(--hair); }
-.crumbs { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; flex: 1; align-self: stretch; color: var(--mute); cursor: text; }
+.crumbs { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; flex: 1; min-width: 0; align-self: stretch; color: var(--mute); cursor: text; }
+.crumb { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .crumb { border: 0; background: none; border-radius: 8px; padding: 0 8px; min-height: 34px; font-size: 14px; font-weight: 600; color: var(--mute); cursor: pointer; transition: transform 0.15s var(--spring), background 0.15s; }
 .crumb:hover { background: var(--tint); color: var(--ink); transform: translateY(-1px); }
 .crumb:last-of-type { color: var(--ink); font-weight: 800; font-size: 16px; }
@@ -447,7 +448,7 @@ dt { color: var(--mute); } dd { font-weight: 600; text-align: right; overflow-wr
 
 /* ---------- full Settings page (inside the main window) ---------- */
 .setnav[hidden], .setpage[hidden] { display: none !important; }
-.app.in-settings { --side: 240px; }
+.app.in-settings { --side: 240px; grid-template-columns: var(--side) minmax(0, 1fr); grid-template-areas: "top top" "side main"; }
 .in-settings .side, .in-settings .files-card, .in-settings .info { display: none !important; }
 .in-settings :is(.search, .search-btn, .seg, .sizer, .info-btn, .side-btn) { display: none !important; }
 .in-settings .wordmark { display: block !important; }
@@ -521,23 +522,33 @@ kbd {
 .menued + .acts { margin-top: 10px; }
 .tp-foot { display: flex; justify-content: flex-end; margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--hair); }
 @media (max-width: 1100px) { .menued { grid-template-columns: 1fr; } .menuprev { position: static; max-width: 260px; } }
-@media (max-width: 899px) { .app.in-settings { --side: 200px; grid-template-columns: var(--side) minmax(0, 1fr); } }
+@media (max-width: 899px) { .app.in-settings { --side: 200px; } }
 
 /* ---------- responsive: window widths (docs/design.md) ---------- */
-/* 900–1199: info column becomes a popover toggled from the toolbar */
+/* 900–1199: info column stays, a little narrower (user request 2026-12-15) */
 @media (max-width: 1199px) {
+  .app { --info: 232px; }
+  /* tighter files toolbar: "+" for New folder, path keeps the current folder and its parent */
+  #newdir .btn-lbl { display: none; }
+  #newdir { font-size: 20px; padding: 0; }
+  .crumbs { flex-wrap: nowrap; overflow: hidden; }
+  .crumbs > :nth-last-child(n+4) { display: none; }
+  .crumb:last-of-type { flex-shrink: 1; min-width: 0; }
+  .sizer span, .sizer output { display: none; }
+  .sizer input { width: 90px; }
+}
+/* Below 760 there's no room for three columns: info becomes a popover toggled from the toolbar */
+@media (max-width: 759px) {
   .app { grid-template-columns: var(--side) minmax(0, 1fr); grid-template-areas: "top top" "side main"; }
   .info-btn { display: inline-flex; }
   .info { position: fixed; z-index: 40; top: 64px; right: 10px; bottom: 10px; width: 280px; display: none; }
   .info-open .info { display: flex; animation: slide 0.26s var(--spring); }
-  .sizer span, .sizer output { display: none; }
-  .sizer input { width: 90px; }
 }
 @keyframes slide { from { opacity: 0; transform: translateX(16px); } }
 
-/* 700–899: sidebar collapses to icons, expands on hover */
+/* 700–899: sidebar collapses to icons, expands on hover; info column 220px */
 @media (max-width: 899px) {
-  .app { --side: 64px; grid-template-columns: var(--side) minmax(0, 1fr); }
+  .app { --side: 64px; --info: 220px; }
   .side { position: relative; z-index: 30; width: 64px; padding: 14px 8px; transition: width 0.2s var(--spring); }
   .side .grph, .side em, .side .nav span { opacity: 0; transition: opacity 0.12s; }
   .side:hover, .side:focus-within { width: 220px; }

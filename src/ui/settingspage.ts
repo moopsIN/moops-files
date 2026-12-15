@@ -110,6 +110,10 @@ export function mountSettingsPage(o: SettingsPageOptions): SettingsPage {
       groups: () => {
         const s = st();
         return [
+          { title: "Moops", rows: [
+            { label: "Show Moops the mascot", hint: "Moops sits in the bottom-right card and reacts to what you do, when the window is big enough (at least 1200 × 720). Its colour is under Appearance.", keywords: "mascot character animation hide",
+              control: () => sw("showMascot", "Show Moops the mascot") },
+          ] },
           { title: "Starting up", rows: [
             { label: "Start in", hint: s.startFolder === "custom" && s.customFolder ? s.customFolder : "The folder shown when MoopsFiles opens.", keywords: "home last folder launch open",
               control: () => `<span class="chips">${chip("data-start", "home", "Home", s.startFolder === "home")}${chip("data-start", "last", "Last folder", s.startFolder === "last")}${chip("data-start", "custom", "Choose…", s.startFolder === "custom")}</span>` },
@@ -172,7 +176,7 @@ export function mountSettingsPage(o: SettingsPageOptions): SettingsPage {
     },
     {
       id: "appearance", label: "Appearance", icon: ICONS.appearance,
-      intro: "Theme, colours, shape, Moops and motion. The Theme button has the same controls for quick changes.",
+      intro: "Theme, colours, shape and motion. The Theme button has the same controls for quick changes.",
       groups: () => [
         { title: "Theme", rows: [
           { label: "Appearance", hint: "Auto follows your system's light or dark mode.", keywords: "dark light mode", control: () => tc.appearance() },
@@ -180,7 +184,6 @@ export function mountSettingsPage(o: SettingsPageOptions): SettingsPage {
         ] },
         { title: "Colours", rows: [{ label: "Colours", hint: "Folders and Moops use curated colours so they always read well with the outlines.", keywords: "background accent folder pastel moops colour color", wide: true, control: () => `<div class="tcols">${tc.colours()}</div>` }] },
         { title: "Shape", rows: [{ label: "Corners and shadow", hint: "Corners round every card and button; shadow sets the hard offset under them.", keywords: "radius rounded shadow", wide: true, control: () => `<div class="tcols">${tc.shape()}</div>` }] },
-        { title: "Moops", rows: [{ label: "Show Moops", hint: "The mascot in the bottom-right card, when the window has room.", keywords: "mascot", control: () => sw("showMascot", "Show Moops") }] },
         { title: "Comfort", rows: [
           { label: "Motion", hint: "Reduce turns off animations, even if your system allows them.", keywords: "animation reduce motion accessibility",
             control: () => choice("motion", "Motion", [["system", "Follow system"], ["reduce", "Reduce"]]) },

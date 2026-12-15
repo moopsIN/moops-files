@@ -17,8 +17,22 @@ test.describe("layout at each window width", () => {
     expect(await width(page, ".side")).toBeGreaterThan(200);
   });
 
-  test("1000: info hidden, toggle opens and Escape closes it", async ({ page }) => {
-    await open(page, 1000);
+  test("1000 and 800: the info column stays visible, no toggle", async ({ page }) => {
+    for (const w of [1000, 800]) {
+      await open(page, w);
+      expect(await visible(page, "#info")).toBe(true);
+      expect(await visible(page, "#info-btn")).toBe(false);
+      expect(await visible(page, "#notesc")).toBe(true);
+      // The files toolbar still shows the current folder in full.
+      await expect(page.locator("#crumbs .crumb").last()).toHaveText("Home");
+      const crumb = await page.locator("#crumbs .crumb").last().boundingBox();
+      const sort = await page.locator("#sort").boundingBox();
+      expect(crumb!.x + crumb!.width).toBeLessThanOrEqual(sort!.x);
+    }
+  });
+
+  test("720: info hidden, toggle opens and Escape closes it", async ({ page }) => {
+    await open(page, 720);
     expect(await visible(page, "#info")).toBe(false);
     await page.locator("#info-btn").click();
     await expect(page.locator("#info")).toBeVisible();
@@ -27,8 +41,8 @@ test.describe("layout at each window width", () => {
     await expect(page.locator("#info")).toBeHidden();
   });
 
-  test("1000: Cmd/Ctrl+I toggles the info panel", async ({ page }) => {
-    await open(page, 1000);
+  test("720: Cmd/Ctrl+I toggles the info panel", async ({ page }) => {
+    await open(page, 720);
     await page.locator("#files").focus();
     await page.keyboard.press("ControlOrMeta+i");
     await expect(page.locator("#info")).toBeVisible();
