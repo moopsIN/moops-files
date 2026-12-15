@@ -1,6 +1,7 @@
-/* MoopsFiles design tokens — see docs/design.md. Values match prototype/index.html. */
+/* MoopsFiles design tokens — see docs/design.md. Values match prototype/index.html.
+   Light values first, dark overrides below. No light-dark(): older WebKitGTK (Linux) lacks it. */
 :root {
-  color-scheme: light dark;
+  color-scheme: light;
 
   /* Theme (user-editable; overwritten at runtime from the active theme) */
   --g: #ffe9d9;      /* ground (light mode) */
@@ -21,20 +22,17 @@
   --on: #141414;          /* text on pastel / accent fills, both modes */
   --on-mute: #141414b0;
 
-  /* Light / dark pairs: dark mode = dark cards, light-grey outlines */
-  --bg: light-dark(var(--g), #17161c);
-  --ink: light-dark(#141414, #f1eee8);
-  --line: light-dark(#141414, #8b8899);
-  --mute: light-dark(#141414b0, #f1eee8a6);
-  --sh: light-dark(#141414, #000);
-  --paper: light-dark(#ffffff, #24222c);   /* cards */
-  --field: light-dark(#ffffff, #2f2d38);   /* buttons, inputs */
-  --soft: light-dark(#f6f4f1, #2b2933);    /* search, quiet fills */
-  --hair: color-mix(in srgb, var(--ink) 12%, transparent);
-  --tint: light-dark(
-    color-mix(in srgb, var(--acc) 9%, #fff),
-    color-mix(in srgb, var(--acc) 18%, #24222c)
-  );
+  /* Light mode */
+  --bg: var(--g);
+  --ink: #141414;
+  --line: #141414;
+  --mute: #141414b0;
+  --sh: #141414;
+  --paper: #ffffff;   /* cards */
+  --field: #ffffff;   /* buttons, inputs */
+  --soft: #f6f4f1;    /* search, quiet fills */
+  --hair: #1414141f;
+  --tint: color-mix(in srgb, var(--acc) 9%, #fff);
 
   /* Motion */
   --spring: cubic-bezier(0.3, 1.6, 0.5, 1);
@@ -42,8 +40,27 @@
   /* Type */
   --font: "Archivo Variable", Archivo, system-ui, sans-serif;
 }
-:root[data-theme="light"] { color-scheme: light; }
-:root[data-theme="dark"] { color-scheme: dark; }
+
+/* Dark mode = dark cards, light-grey outlines. Applies when the OS is dark (unless forced light),
+   or when forced dark from the theme panel. Keep both blocks identical. */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --bg: #17161c; --ink: #f1eee8; --line: #8b8899; --mute: #f1eee8a6; --sh: #000;
+    --paper: #24222c; --field: #2f2d38; --soft: #2b2933; --hair: #f1eee81f;
+    --tint: color-mix(in srgb, var(--acc) 18%, #24222c);
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #17161c; --ink: #f1eee8; --line: #8b8899; --mute: #f1eee8a6; --sh: #000;
+  --paper: #24222c; --field: #2f2d38; --soft: #2b2933; --hair: #f1eee81f;
+  --tint: color-mix(in srgb, var(--acc) 18%, #24222c);
+}
+/* Very old engines without color-mix(): a plain light tint. */
+@supports not (color: color-mix(in srgb, red 50%, blue)) {
+  :root { --tint: #fff0f4; }
+}
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }

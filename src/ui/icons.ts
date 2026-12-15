@@ -20,7 +20,7 @@ export const KINDS: Record<Kind, { label: string; fill: string }> = {
 const K = "#141414"; // icon outlines stay ink-black on pastel fills in both modes
 
 export function folderIcon(fill = "var(--fold)"): string {
-  return `<svg viewBox="0 0 64 52" aria-hidden="true"><path d="M3 9a4 4 0 0 1 4-4h15l6 6h29a4 4 0 0 1 4 4v29a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4z" style="fill:color-mix(in oklab,${fill},#000 22%)" stroke="${K}" stroke-width="2.6" stroke-linejoin="round"/><path class="lid" d="M3 19a3 3 0 0 1 3-3h52a3 3 0 0 1 3 3v25a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4z" style="fill:${fill}" stroke="${K}" stroke-width="2.6" stroke-linejoin="round"/></svg>`;
+  return `<svg viewBox="0 0 64 52" aria-hidden="true"><path d="M3 9a4 4 0 0 1 4-4h15l6 6h29a4 4 0 0 1 4 4v29a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4z" style="fill:${fill};fill:color-mix(in oklab,${fill},#000 22%)" stroke="${K}" stroke-width="2.6" stroke-linejoin="round"/><path class="lid" d="M3 19a3 3 0 0 1 3-3h52a3 3 0 0 1 3 3v25a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4z" style="fill:${fill}" stroke="${K}" stroke-width="2.6" stroke-linejoin="round"/></svg>`;
 }
 
 export function fileIcon(kind: Kind): string {
