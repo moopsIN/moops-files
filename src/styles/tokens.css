@@ -31,7 +31,7 @@
   --paper: #ffffff;   /* cards */
   --field: #ffffff;   /* buttons, inputs */
   --soft: #f6f4f1;    /* search, quiet fills */
-  --raised: color-mix(in srgb, var(--g) 55%, #fff); /* floating panels: a tint of the theme ground */
+  --raised: color-mix(in srgb, var(--g) 28%, #fff); /* floating panels: a light tint of the theme ground */
   --hair: #1414141f;
   --tint: color-mix(in srgb, var(--acc) 9%, #fff);
 
@@ -62,7 +62,7 @@
 }
 /* Very old engines without color-mix(): a plain light tint. */
 @supports not (color: color-mix(in srgb, red 50%, blue)) {
-  :root { --tint: #fff0f4; --raised: #fff5ee; }
+  :root { --tint: #fff0f4; --raised: #fffaf6; }
   :root[data-theme="dark"] { --raised: #302d3b; }
 }
 
