@@ -1032,6 +1032,7 @@ export function startApp(frame: Frame, os: Os, toast: Toast, store: SettingsStor
     if (e.key === "ContextMenu" || (e.shiftKey && k === "f10")) return run(menuFromKeyboard);
     if (mod && k === "c") return run(() => setClip("copy"));
     if (mod && k === "x") return run(() => setClip("cut"));
+    if (S.os === "mac" && e.metaKey && e.altKey && e.code === "KeyV") return run(() => void paste(true));
     if (mod && k === "v") return run(() => void paste());
     if (mod && k === "d") return run(() => void duplicate());
     if (mod) {
@@ -1071,7 +1072,7 @@ export function startApp(frame: Frame, os: Os, toast: Toast, store: SettingsStor
     const paths = selected();
     if (!paths.length) return;
     clip = { mode, paths };
-    void api.clipboardWriteFiles(paths).catch(() => {}); // other apps can paste too; in-app paste still works
+    void api.clipboardWriteFiles(paths, mode === "cut").catch(() => {}); // other apps can paste (and see a cut) too
     refresh(false);
     toast(`${mode === "cut" ? "Cut" : "Copied"} ${label(paths)}`);
     moops(mode === "cut" ? "cut" : "copy");
@@ -1140,22 +1141,26 @@ export function startApp(frame: Frame, os: Os, toast: Toast, store: SettingsStor
 
   /** What to paste: files another app copied win; our own cut/copy decides copy vs move. */
   async function clipboardSource(): Promise<{ mode: ClipMode; paths: string[] } | null> {
-    const sys = await api.clipboardReadFiles().catch(() => [] as string[]);
+    const sys = await api.clipboardReadFiles().catch(() => ({ paths: [] as string[], cut: false }));
     const same = (a: string[], b: string[]) => a.length === b.length && a.every((x) => b.includes(x));
-    if (sys.length && !(clip && same(sys, clip.paths))) return { mode: "copy", paths: sys };
+    // Cut in Explorer / GNOME Files / Dolphin → paste here moves (Phase 9).
+    if (sys.paths.length && !(clip && same(sys.paths, clip.paths))) return { mode: sys.cut ? "cut" : "copy", paths: sys.paths };
     return clip;
   }
 
-  async function paste() {
+  /** Paste; `forceMove` is macOS's ⌥⌘V ("Move Item Here", as in Finder). */
+  async function paste(forceMove = false) {
     if (S.error || special()) return;
     const src = await clipboardSource();
     if (!src) return void toast("Nothing to paste");
-    const { mode, paths } = src;
+    const paths = src.paths;
+    const mode: ClipMode = forceMove ? "cut" : src.mode;
     const out = await runTransfer(paths, S.path, mode === "cut" ? "move" : "copy");
     if (!out) return;
     if (mode === "cut") {
       setTP(movePaths({ tags, pins }, paths.map((p, i) => [p, out[i]] as [string, string])));
       clip = null;
+      void api.clipboardWriteText("").catch(() => {}); // the old paths are gone, as Explorer does after a cut
     }
     await reload(out);
     toast(`${mode === "cut" ? "Moved" : "Pasted"} ${label(out)}`);

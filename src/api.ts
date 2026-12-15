@@ -54,8 +54,10 @@ export const api = {
   onDirChanged: (cb: (path: string) => void): Promise<UnlistenFn> => listen<string>("dir-changed", (e) => cb(e.payload)),
 
   // Phase 4: system clipboard and menu bar
-  clipboardWriteFiles: (targets: string[]) => invoke<void>("clipboard_write_files", { targets }),
-  clipboardReadFiles: () => invoke<string[]>("clipboard_read_files"),
+  /** Put files on the system clipboard; `cut` marks them the way Explorer / GNOME / KDE do. */
+  clipboardWriteFiles: (targets: string[], cut = false) => invoke<void>("clipboard_write_files", { targets, cut }),
+  /** Files on the system clipboard, and whether another app marked them as cut. */
+  clipboardReadFiles: () => invoke<{ paths: string[]; cut: boolean }>("clipboard_read_files"),
   clipboardWriteText: (text: string) => invoke<void>("clipboard_write_text", { text }),
   onMenu: (cb: (id: string) => void): Promise<UnlistenFn> => listen<string>("menu", (e) => cb(e.payload)),
 

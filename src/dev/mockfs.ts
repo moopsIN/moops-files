@@ -174,6 +174,7 @@ const importable: Record<string, Theme> = {
 const nextDialog: (string | null)[] = [];
 const slowPaths = new Set<string>();
 let sysClipboard: string[] = [];
+let sysCut = false; // another file manager marked the clipboard as "cut"
 
 function create(parent: string, name: string, kind: Kind): string {
   const dir = dirNode(parent);
@@ -250,7 +251,7 @@ declare global {
       addExternal: (dir: string, name: string, kind?: Kind, size?: number, age?: number) => Promise<void>;
       log: typeof log;
       menu: (id: string) => Promise<void>;
-      setSystemClipboard: (paths: string[]) => void;
+      setSystemClipboard: (paths: string[], cut?: boolean) => void;
       queueDialog: (...results: (string | null)[]) => void;
       slow: (path: string) => void;
       removeExternal: (path: string) => Promise<void>;
@@ -367,9 +368,10 @@ export function installMockFs(): void {
         return null;
       case "clipboard_write_files":
         sysClipboard = [...(args as { targets: string[] }).targets];
+        sysCut = !!(args as { cut?: boolean }).cut;
         return null;
       case "clipboard_read_files":
-        return sysClipboard;
+        return { paths: sysClipboard, cut: sysCut };
       case "clipboard_write_text":
         log.text.push(a.text);
         sysClipboard = [];
@@ -498,7 +500,7 @@ export function installMockFs(): void {
       await emit("dir-changed", dir);
     },
     menu: (id) => emit("menu", id),
-    setSystemClipboard: (paths) => { sysClipboard = paths; },
+    setSystemClipboard: (paths, cut = false) => { sysClipboard = paths; sysCut = cut; },
     queueDialog: (...results) => { nextDialog.push(...results); },
     slow: (path) => { slowPaths.add(path); },
     removeExternal: async (path) => {
