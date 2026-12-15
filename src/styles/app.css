@@ -442,6 +442,8 @@ dt { color: var(--mute); } dd { font-weight: 600; text-align: right; overflow-wr
 .shead p { margin-top: 4px; font-size: 14px; }
 .sbody { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 16px 22px 28px; display: flex; flex-direction: column; gap: 14px; }
 .sbody > * { width: 100%; max-width: 780px; }
+.sbody:focus { outline: 0; }
+.sbody:focus-visible { box-shadow: inset 0 0 0 3px var(--acc); }
 .shit { font-size: 15px; font-weight: 800; margin-top: 6px; }
 .sg {
   padding: 2px 16px 4px; border: var(--bw) solid var(--line); border-radius: calc(var(--r) * 0.8);

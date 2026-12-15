@@ -346,7 +346,7 @@ export function mountSettingsPage(o: SettingsPageOptions): SettingsPage {
     o.page.setAttribute("aria-labelledby", "sp-title");
     o.page.innerHTML = `
       <header class="shead"><div><h1 id="sp-title">${esc(title)}</h1><p class="mut">${esc(intro)}</p></div><button type="button" class="btn" data-adv="done" data-fid="done" style="--b:var(--p4)">Done</button></header>
-      <div class="sbody" role="tabpanel">${body}</div>`;
+      <div class="sbody" role="tabpanel" tabindex="0" aria-labelledby="sp-title">${body}</div>`;
     const sb = o.page.querySelector<HTMLElement>(".sbody")!;
     sb.scrollTop = scroll;
     if (fid) (o.page.querySelector<HTMLElement>(`[data-fid="${CSS.escape(fid)}"]`) ?? null)?.focus({ preventScroll: true });
