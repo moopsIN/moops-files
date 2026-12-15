@@ -66,11 +66,11 @@ export const api = {
   importTheme: (path: string) => invoke<Theme>("import_theme", { path }),
   exportTheme: (theme: Theme, path: string) => invoke<void>("export_theme", { theme, path }),
   pickThemeFile: async () => {
-    const p = await openDialog({ title: "Import theme", multiple: false, directory: false, filters: [{ name: "MoopsFiles theme", extensions: ["json"] }] });
+    const p = await openDialog({ title: "Import theme", multiple: false, directory: false, filters: [{ name: "Files by Moops theme", extensions: ["json"] }] });
     return typeof p === "string" ? p : null;
   },
   pickExportPath: (name: string) =>
-    saveDialog({ title: "Export theme", defaultPath: `${name}.moopstheme.json`, filters: [{ name: "MoopsFiles theme", extensions: ["json"] }] }),
+    saveDialog({ title: "Export theme", defaultPath: `${name}.moopstheme.json`, filters: [{ name: "Files by Moops theme", extensions: ["json"] }] }),
   markReady: () => invoke<void>("mark_ready"),
   /** Opens a terminal in `path`; `preferred` is a terminal id from Settings (or "auto"). Returns its name. */
   openTerminal: (path: string, preferred = "auto") => invoke<string>("open_terminal", { path, preferred }),
@@ -79,11 +79,11 @@ export const api = {
   exportSettings: (settings: Settings, path: string) => invoke<void>("export_settings", { settings, path }),
   importSettings: (path: string) => invoke<Settings>("import_settings", { path }),
   pickSettingsFile: async () => {
-    const p = await openDialog({ title: "Import settings", multiple: false, directory: false, filters: [{ name: "MoopsFiles settings", extensions: ["json"] }] });
+    const p = await openDialog({ title: "Import settings", multiple: false, directory: false, filters: [{ name: "Files by Moops settings", extensions: ["json"] }] });
     return typeof p === "string" ? p : null;
   },
   pickSettingsExport: () =>
-    saveDialog({ title: "Export settings", defaultPath: "MoopsFiles settings.json", filters: [{ name: "MoopsFiles settings", extensions: ["json"] }] }),
+    saveDialog({ title: "Export settings", defaultPath: "Files by Moops settings.json", filters: [{ name: "Files by Moops settings", extensions: ["json"] }] }),
   ejectDrive: (path: string) => invoke<void>("eject_drive", { path }),
   /** Folder notes (SQLite, up to 300 characters each). */
   noteGet: (path: string) => invoke<string>("note_get", { path }),
@@ -129,7 +129,7 @@ export function asAppError(e: unknown): AppError {
 /** Plain-language message for the UI. */
 export function friendlyError(e: AppError): string {
   switch (e.kind) {
-    case "permissionDenied": return "MoopsFiles doesn’t have permission to open this folder.";
+    case "permissionDenied": return "Files by Moops doesn’t have permission to open this folder.";
     case "notFound": return "This folder no longer exists.";
     case "notADirectory": return "That’s a file, not a folder.";
     case "cancelled": return "Cancelled.";

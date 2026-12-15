@@ -77,7 +77,7 @@ test("import a shared theme file, and export the current one", async ({ page }) 
   // A file that isn't a theme explains itself.
   await page.evaluate(() => window.__mockfs!.queueDialog("/Users/sample/notes.txt"));
   await panel(page).getByRole("button", { name: "Import…" }).click();
-  await expect(page.locator(".toast").last()).toContainText("Not a MoopsFiles theme");
+  await expect(page.locator(".toast").last()).toContainText("Not a Files by Moops theme");
 });
 
 test("settings tab: hidden files, default view and ask-before-trash", async ({ page }) => {

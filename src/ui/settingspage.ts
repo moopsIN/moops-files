@@ -106,7 +106,7 @@ export function mountSettingsPage(o: SettingsPageOptions): SettingsPage {
   const SECTIONS: Section[] = [
     {
       id: "general", label: "General", icon: ICONS.general,
-      intro: "How MoopsFiles starts and how folders open.",
+      intro: "How Files by Moops starts and how folders open.",
       groups: () => {
         const s = st();
         return [
@@ -115,7 +115,7 @@ export function mountSettingsPage(o: SettingsPageOptions): SettingsPage {
               control: () => sw("showMascot", "Show Moops the mascot") },
           ] },
           { title: "Starting up", rows: [
-            { label: "Start in", hint: s.startFolder === "custom" && s.customFolder ? s.customFolder : "The folder shown when MoopsFiles opens.", keywords: "home last folder launch open",
+            { label: "Start in", hint: s.startFolder === "custom" && s.customFolder ? s.customFolder : "The folder shown when Files by Moops opens.", keywords: "home last folder launch open",
               control: () => `<span class="chips">${chip("data-start", "home", "Home", s.startFolder === "home")}${chip("data-start", "last", "Last folder", s.startFolder === "last")}${chip("data-start", "custom", "Choose…", s.startFolder === "custom")}</span>` },
           ] },
           { title: "New folders open with", rows: [
@@ -135,7 +135,7 @@ export function mountSettingsPage(o: SettingsPageOptions): SettingsPage {
     },
     {
       id: "files", label: "Files & folders", icon: ICONS.files,
-      intro: "What you see in a folder, and how careful MoopsFiles is.",
+      intro: "What you see in a folder, and how careful Files by Moops is.",
       groups: () => {
         const s = st();
         const sample = Date.now() - 3 * 3_600_000;
@@ -157,7 +157,7 @@ export function mountSettingsPage(o: SettingsPageOptions): SettingsPage {
               control: () => sw("watchFolders", "Watch folders for changes") },
           ] },
           { title: "Folder notes", rows: [
-            { label: "Notes", hint: "The Notes card keeps a short note (up to 300 characters) for each folder, saved as you type. Notes follow folders you rename or move in MoopsFiles.", keywords: "notes memo jot paper", control: () => "" },
+            { label: "Notes", hint: "The Notes card keeps a short note (up to 300 characters) for each folder, saved as you type. Notes follow folders you rename or move in Files by Moops.", keywords: "notes memo jot paper", control: () => "" },
           ] },
         ];
       },
@@ -201,17 +201,17 @@ export function mountSettingsPage(o: SettingsPageOptions): SettingsPage {
     },
     {
       id: "system", label: "System", icon: ICONS.system,
-      intro: `How MoopsFiles works with ${OS_NAME[o.os]}.`,
+      intro: `How Files by Moops works with ${OS_NAME[o.os]}.`,
       groups: () => [
         { title: "Apps", rows: [
           { label: "Open in Terminal uses", hint: "Automatic picks the usual one. If your choice can't start, the usual one is used.", keywords: "terminal shell console iterm warp powershell cmd", control: terminalControl },
           { label: "Opening files", hint: "Files open in their default app. Right-click → Open with… picks another.", keywords: "default app open with", control: () => "" },
         ] },
         { title: "Startup", rows: [
-          { label: "Open at login", hint: "Start MoopsFiles when you sign in.", keywords: "autostart launch startup boot", control: autostartControl },
+          { label: "Open at login", hint: "Start Files by Moops when you sign in.", keywords: "autostart launch startup boot", control: autostartControl },
         ] },
         { title: "Trash", rows: [
-          { label: "Trash", hint: o.os === "mac" ? "The Trash button opens the Trash in Finder (macOS keeps it private)." : "The Trash opens inside MoopsFiles, where you can put things back.", keywords: "bin recycle", control: () => "" },
+          { label: "Trash", hint: o.os === "mac" ? "The Trash button opens the Trash in Finder (macOS keeps it private)." : "The Trash opens inside Files by Moops, where you can put things back.", keywords: "bin recycle", control: () => "" },
         ] },
       ],
     },
@@ -236,7 +236,7 @@ export function mountSettingsPage(o: SettingsPageOptions): SettingsPage {
           { label: "Forget folder views", hint: "Every folder goes back to the default view and icon size.", keywords: "reset views size", control: () => btn("forget-views", "Forget") },
           { label: "Clear all folder notes", hint: notesCount === null ? "…" : notesCount === 0 ? "No folder has a note yet." : `${notesCount} ${notesCount === 1 ? "folder has" : "folders have"} a note, kept in a small database on this computer.`, keywords: "notes memo delete",
             control: () => btn("clear-notes", "Clear…", notesCount ? "" : "disabled") },
-          { label: "Reset all settings", hint: "Back to how MoopsFiles came. Tags and pinned folders are kept.", keywords: "defaults factory", control: () => btn("reset", "Reset…", 'style="--b:var(--p1)"') },
+          { label: "Reset all settings", hint: "Back to how Files by Moops came. Tags and pinned folders are kept.", keywords: "defaults factory", control: () => btn("reset", "Reset…", 'style="--b:var(--p1)"') },
         ] },
       ],
     },
@@ -244,7 +244,7 @@ export function mountSettingsPage(o: SettingsPageOptions): SettingsPage {
       id: "about", label: "About", icon: ICONS.about,
       intro: "A simple, colourful file manager.",
       groups: () => [
-        { title: "MoopsFiles", rows: [
+        { title: "Files by Moops", rows: [
           { label: "Version", keywords: "version update", control: () => `<span class="val">${esc(version || "…")}</span>` },
           { label: "System", control: () => `<span class="val">${OS_NAME[o.os]}</span>` },
           { label: "Built with", control: () => `<span class="val">Rust and Tauri 2</span>` },
@@ -470,7 +470,7 @@ export function mountSettingsPage(o: SettingsPageOptions): SettingsPage {
         return;
       }
       case "reset": {
-        const ok = await confirmDialog({ title: "Reset all settings?", body: "Everything goes back to how MoopsFiles came. Your tags and pinned folders are kept.", confirm: "Reset", danger: true });
+        const ok = await confirmDialog({ title: "Reset all settings?", body: "Everything goes back to how Files by Moops came. Your tags and pinned folders are kept.", confirm: "Reset", danger: true });
         if (!ok) return;
         replaceAll({ ...DEFAULT_SETTINGS, tags: s.tags, pins: s.pins, lastFolder: s.lastFolder });
         return o.toast("Settings are back to their defaults");

@@ -365,7 +365,7 @@ export function installMockFs(): void {
         return null;
       case "import_theme": {
         const t = importable[a.path];
-        if (!t) throw err("invalidName", "Not a MoopsFiles theme: the file isn’t valid JSON");
+        if (!t) throw err("invalidName", "Not a Files by Moops theme: the file isn’t valid JSON");
         userThemes.set(t.name, t);
         return t;
       }
@@ -440,7 +440,7 @@ export function installMockFs(): void {
       case "import_settings": {
         const text = localStorage.getItem(`mock:file:${a.path}`);
         const parsed = text ? JSON.parse(text) : null;
-        if (!parsed || typeof parsed.version !== "number") throw err("invalidName", "Not a MoopsFiles settings file");
+        if (!parsed || typeof parsed.version !== "number") throw err("invalidName", "Not a Files by Moops settings file");
         mockSettings = { ...MOCK_DEFAULTS, ...parsed };
         return mockSettings;
       }

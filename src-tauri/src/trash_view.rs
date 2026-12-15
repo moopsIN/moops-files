@@ -62,7 +62,7 @@ pub fn open_native() -> AppResult<()> {
 pub fn open_native() -> AppResult<()> {
     Err(AppError::new(
         ErrorKind::Unsupported,
-        "The Trash is shown inside MoopsFiles on this system",
+        "The Trash is shown inside Files by Moops on this system",
     ))
 }
 

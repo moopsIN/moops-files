@@ -48,7 +48,7 @@ impl Theme {
         let bad = |what: &str| {
             Err(AppError::new(
                 ErrorKind::InvalidName,
-                format!("Not a MoopsFiles theme: {what}"),
+                format!("Not a Files by Moops theme: {what}"),
             ))
         };
         if self.name.trim().is_empty() || self.name.len() > 60 {
@@ -323,7 +323,7 @@ pub fn export_all(s: &Settings, file: &Path) -> AppResult<()> {
 
 /// Settings → Advanced → Import: read an exported file. Bad values are repaired; anything else is refused.
 pub fn import_all(file: &Path) -> AppResult<Settings> {
-    let not_ours = || AppError::new(ErrorKind::InvalidName, "Not a MoopsFiles settings file");
+    let not_ours = || AppError::new(ErrorKind::InvalidName, "Not a Files by Moops settings file");
     let text = fs::read_to_string(file)?;
     let v: serde_json::Value = serde_json::from_str(&text).map_err(|_| not_ours())?;
     // Exports always carry "version"; a theme file or other JSON doesn't.
@@ -389,7 +389,7 @@ pub fn import_theme(dir: &Path, file: &Path) -> AppResult<Theme> {
     let t: Theme = serde_json::from_str(&text).map_err(|_| {
         AppError::new(
             ErrorKind::InvalidName,
-            "Not a MoopsFiles theme: the file isn’t valid JSON",
+            "Not a Files by Moops theme: the file isn’t valid JSON",
         )
     })?;
     save_theme(dir, t)

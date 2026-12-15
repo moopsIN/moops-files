@@ -17,7 +17,8 @@ mod watcher;
 mod window;
 
 /// App name shown in logs and, later, in About.
-pub const APP_NAME: &str = "MoopsFiles";
+/// The name people see: app drawer, Dock, Start menu, window title (user decision 2026-12-15).
+pub const APP_NAME: &str = "Files by Moops";
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -93,7 +94,7 @@ pub fn run() {
             Ok(())
         })
         .run(tauri::generate_context!())
-        .expect("error while running MoopsFiles");
+        .expect("error while running Files by Moops");
 }
 
 #[cfg(test)]
@@ -102,6 +103,22 @@ mod tests {
 
     #[test]
     fn app_name_is_set() {
-        assert_eq!(APP_NAME, "MoopsFiles");
+        assert_eq!(APP_NAME, "Files by Moops");
+    }
+
+    /// The app drawer name and the version must agree everywhere they're written down.
+    #[test]
+    fn name_and_version_match_across_config_files() {
+        let conf: serde_json::Value =
+            serde_json::from_str(include_str!("../tauri.conf.json")).unwrap();
+        let pkg: serde_json::Value =
+            serde_json::from_str(include_str!("../../package.json")).unwrap();
+        let version = env!("CARGO_PKG_VERSION");
+        assert_eq!(conf["version"], version);
+        assert_eq!(pkg["version"], version);
+        assert_eq!(conf["productName"], APP_NAME);
+        assert_eq!(conf["mainBinaryName"], "files-by-moops");
+        // The identifier never changes: settings, themes and notes live under it.
+        assert_eq!(conf["identifier"], "com.moopsfiles.app");
     }
 }

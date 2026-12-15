@@ -15,10 +15,10 @@ pub fn install(app: &tauri::App) -> tauri::Result<()> {
 
     let app_menu = Submenu::with_items(
         h,
-        "MoopsFiles",
+        crate::APP_NAME,
         true,
         &[
-            &PredefinedMenuItem::about(h, Some("About MoopsFiles"), None)?,
+            &PredefinedMenuItem::about(h, Some(&format!("About {}", crate::APP_NAME)), None)?,
             &sep()?,
             &item("settings", "Settings…", Some("CmdOrCtrl+Comma"))?,
             &sep()?,

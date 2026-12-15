@@ -388,7 +388,7 @@ pub fn extract(archive: &Path, cancel: &AtomicBool, progress: Progress) -> AppRe
     let fmt = detect(&file_name).ok_or_else(|| {
         AppError::new(
             ErrorKind::Unsupported,
-            "MoopsFiles can’t open this kind of archive",
+            "Files by Moops can’t open this kind of archive",
         )
     })?;
     let parent = archive

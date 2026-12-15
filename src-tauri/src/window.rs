@@ -14,7 +14,7 @@ pub const TRAFFIC_LIGHTS: (f64, f64) = (16.0, 32.0); // measured: centres the 14
 
 pub fn create_main(app: &App) -> tauri::Result<()> {
     let builder = WebviewWindowBuilder::new(app, MAIN_LABEL, WebviewUrl::App("index.html".into()))
-        .title("MoopsFiles")
+        .title(crate::APP_NAME)
         .inner_size(DEFAULT_SIZE.0, DEFAULT_SIZE.1)
         .min_inner_size(MIN_SIZE.0, MIN_SIZE.1)
         .center();
