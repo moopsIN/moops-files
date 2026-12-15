@@ -18,7 +18,7 @@ jobs:
       matrix:
         include:
           - name: macOS (Apple silicon + Intel)
-            os: macos-latest
+            os: macos-15-intel  # Intel runner; still builds the universal (Apple silicon + Intel) app
             args: --target universal-apple-darwin
             bin: src-tauri/target/universal-apple-darwin/release/files-by-moops
           - name: Windows
