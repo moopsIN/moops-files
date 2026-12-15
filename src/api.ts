@@ -4,7 +4,9 @@ import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { open as openDialog, save as saveDialog } from "@tauri-apps/plugin-dialog";
 
 export type Kind =
-  | "dir" | "img" | "doc" | "pdf" | "code" | "zip" | "audio" | "video" | "sheet" | "disk" | "other";
+  | "dir" | "img" | "doc" | "pdf" | "code" | "zip" | "audio" | "video" | "sheet" | "disk"
+  | "slides" | "font" | "model" | "ebook" | "app" | "database" | "key" | "calendar" | "contact" | "email" | "web"
+  | "other";
 
 export interface Entry {
   name: string;
@@ -14,10 +16,11 @@ export interface Entry {
   modified: number; // unix ms, 0 if unknown
   hidden: boolean;
   isSymlink: boolean;
+  readonly: boolean;
 }
 
 export interface Place { id: string; label: string; path: string }
-export interface Drive { name: string; path: string; total: number; available: number; removable: boolean }
+export interface Drive { name: string; path: string; total: number; available: number; removable: boolean; network: boolean }
 export interface Places { home: string; places: Place[]; drives: Drive[] }
 
 export type ErrorKind =
