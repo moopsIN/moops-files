@@ -69,7 +69,8 @@ pub fn open_native() -> AppResult<()> {
 #[cfg(not(target_os = "macos"))]
 mod integrated {
     use super::*;
-    use trash::os_limited::{self, TrashItemSize};
+    use trash::TrashItemSize;
+    use trash::os_limited;
 
     fn err(e: trash::Error) -> AppError {
         AppError::new(ErrorKind::Io, format!("Trash: {e}"))
