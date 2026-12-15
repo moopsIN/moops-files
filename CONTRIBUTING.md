@@ -1,4 +1,4 @@
-# Contributing to MoopsFiles
+# Contributing to Files by Moops
 
 ## Setup
 1. Install [Rust](https://rustup.rs) (stable) and Node.js (LTS).

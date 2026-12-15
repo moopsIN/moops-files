@@ -1,12 +1,14 @@
-# MoopsFiles
+<p align="center"><img src="src-tauri/icons/128x128@2x.png" width="128" alt="Files by Moops icon: Moops peeking over a folder"></p>
 
-A friendly, colourful file manager for macOS, Windows and Linux. From v1.0 it will appear in your apps as **Files by Moops**.
+# Files by Moops
+
+A friendly, colourful file manager for macOS, Windows and Linux.
 
 Its style is half neo-brutalist and half minimal: pastel bento cards, crisp outlines, small hard shadows and quick little animations. It does the everyday jobs (browse, open, copy, move, rename, trash, compress) without the clutter, and it looks the same on every system. Moops, the mascot in the corner, reacts to what you do.
 
-![MoopsFiles showing the Home folder, with the sidebar, the files and the info column](screenshots/01-home.png)
+![Files by Moops showing the Home folder, with the sidebar, the files and the info column](screenshots/01-home.png)
 
-> **Status:** v0.7.0, feature-complete for 1.0. Packaging and installers for each OS are next (Phase 8). Until then, run it from source (see [Run it](#run-it)).
+**[Download the latest release](https://github.com/moopsIN/moops-files/releases/latest)**: macOS (Apple silicon and Intel), Windows, and Linux (.deb, .rpm, AppImage). See [Install](#install).
 
 ## Screenshots
 
@@ -77,9 +79,25 @@ Its style is half neo-brutalist and half minimal: pastel bento cards, crisp outl
 
 The full list is in Settings → Shortcuts.
 
-## Run it
+## Install
 
-Ready-made installers arrive with v1.0. For now, run it from source. You'll need [Rust](https://rustup.rs), Node.js and the [Tauri prerequisites](https://tauri.app/start/prerequisites/):
+Get the file for your system from the [latest release](https://github.com/moopsIN/moops-files/releases/latest). `SHA256SUMS.txt` there lets you check your download.
+
+The installers aren't code-signed yet, so your system will ask once before the first launch:
+
+| System | Download | First launch |
+|---|---|---|
+| **macOS 11 or later** | the `.dmg` | Open the .dmg and drag **Files by Moops** to Applications. The first time, macOS says it can't check the developer: open **System Settings → Privacy & Security**, scroll down and click **Open Anyway**. (On older macOS: right-click the app → **Open**.) |
+| **Windows 10 or 11** | the `-setup.exe` (or the `.msi`) | If SmartScreen says "Windows protected your PC", click **More info → Run anyway**. The `.exe` installs just for you and doesn't need admin rights; the `.msi` installs for everyone on the PC. |
+| **Linux, Debian/Ubuntu** | the `.deb` | `sudo apt install ./` followed by the file name |
+| **Linux, Fedora/openSUSE** | the `.rpm` | `sudo dnf install ./` followed by the file name |
+| **Linux, any distribution** | the `.AppImage` | Make it executable (`chmod +x`), then run it. |
+
+After that it shows up as **Files by Moops** in Launchpad, the Start menu or your app grid.
+
+### Run from source
+
+You'll need [Rust](https://rustup.rs), Node.js and the [Tauri prerequisites](https://tauri.app/start/prerequisites/):
 
 ```sh
 npm install
@@ -113,4 +131,8 @@ prototype/        # the original design prototype
 | `npm run check` | Rust lint and tests, typecheck, unit tests and UI tests |
 | `npm run tauri build` | Build the app and an installer for your OS |
 
-See [CONTRIBUTING.md](CONTRIBUTING.md) for commit and testing rules.
+See [CONTRIBUTING.md](CONTRIBUTING.md) for commit and testing rules, and [CHANGELOG.md](CHANGELOG.md) for what's in each release.
+
+## Licence
+
+[MIT](LICENSE) © 2026 Moops.
