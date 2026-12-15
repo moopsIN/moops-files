@@ -20,7 +20,7 @@ test("right-click a file: menu with OS wording, disabled items and Escape", asyn
   await tile(page, "todo.md").click({ button: "right" });
   await expect(tile(page, "todo.md")).toHaveClass(/\bsel\b/);
   await expect(item(page, /Show in Finder/)).toBeVisible(); // Playwright's WebKit reports macOS
-  await expect(item(page, /^Open/)).toBeFocused();
+  await expect(item(page, /^Open(?! in)/)).toBeFocused();
   await expect(item(page, /Pin to sidebar/)).toBeDisabled(); // only folders
   await page.keyboard.press("Escape");
   await expect(menu(page)).toBeHidden();
@@ -52,6 +52,7 @@ test("keyboard: menu key opens the menu on the selection; arrows and Enter pick"
   await page.keyboard.press("Shift+F10");
   await expect(menu(page)).toBeVisible();
   await page.keyboard.press("ArrowDown"); // Show in Finder
+  await page.keyboard.press("ArrowDown"); // Open in Terminal
   await page.keyboard.press("ArrowDown"); // Cut
   await expect(item(page, /^Cut/)).toBeFocused();
   await page.keyboard.press("Enter");
@@ -158,4 +159,22 @@ test("a file menu opened at the very bottom shows its last item", async ({ page 
   await t.click({ button: "right", position: { x: 10, y: b.height - 4 } });
   await page.waitForTimeout(250);
   await expect(page.getByRole("menuitem", { name: /Delete forever/ })).toBeInViewport({ ratio: 1 });
+});
+
+test("Open in Terminal: on a folder, a file (its folder) and empty space", async ({ page }) => {
+  await tile(page, "Projects").click({ button: "right" });
+  await item(page, /Open in Terminal/).click();
+  await expect(page.locator(".toast").last()).toContainText("Opened Terminal here");
+  await openFolder(page, "Desktop");
+  await tile(page, "todo.md").click();
+  await page.keyboard.press("ControlOrMeta+Alt+t");
+  const files = page.locator("#files");
+  const box = (await files.boundingBox())!;
+  await page.mouse.click(box.x + box.width - 20, box.y + box.height - 20, { button: "right" });
+  await item(page, /Open in Terminal/).click();
+  await expect.poll(() => page.evaluate(() => window.__mockfs!.log.terminal)).toEqual([
+    "/Users/sample/Projects",
+    "/Users/sample/Desktop/todo.md", // Rust opens the file's folder
+    "/Users/sample/Desktop",
+  ]);
 });
