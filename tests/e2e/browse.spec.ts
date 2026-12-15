@@ -178,3 +178,22 @@ test("icons: special folders get emblems, links and read-only files get badges",
   const listSvg = await tile(page, "CV.pdf").locator(".ic > svg").innerHTML();
   expect(listSvg).not.toBe(gridSvg);
 });
+
+test("the order button flips ascending/descending for every sort, and changing the sort keeps it", async ({ page }) => {
+  await tile(page, "Downloads").dblclick();
+  const dir = page.locator("#sortdir");
+  await expect(dir).toHaveAttribute("aria-label", "Sort order: A to Z");
+  await dir.click();
+  await expect(dir).toHaveAttribute("aria-label", "Sort order: Z to A");
+  await expect.poll(async () => (await names(page)).slice(0, 2)).toEqual(["Many files", "Huge folder"]);
+  // Switching the sort keeps the direction; the wording follows the sort.
+  await page.locator("#sort").selectOption("size");
+  await expect(dir).toHaveAttribute("aria-label", "Sort order: Largest first");
+  await expect.poll(() => names(page)).toEqual(["Many files", "Huge folder", "installer.dmg", "podcast-ep12.mp3", "font-pack.zip", "wallpaper.jpg", "evil.zip"]);
+  await page.locator("#sort").selectOption("date");
+  await expect(dir).toHaveAttribute("aria-label", "Sort order: Newest first");
+  await dir.click();
+  await expect(dir).toHaveAttribute("aria-label", "Sort order: Oldest first");
+  await page.locator("#sort").selectOption("kind");
+  await expect(dir).toHaveAttribute("aria-label", "Sort order: A to Z");
+});

@@ -58,6 +58,7 @@ const frameHtml = (os: Os) =>
       <nav class="crumbs" id="crumbs" aria-label="Path" title="Click empty space to type a path"></nav>
       <input class="pathin" id="pathin" aria-label="Go to folder" spellcheck="false" autocomplete="off" hidden>
       <select id="sort" aria-label="Sort by"><option value="name">Name</option><option value="date">Modified</option><option value="size">Size</option><option value="kind">Kind</option></select>
+      <button class="btn" id="sortdir" aria-label="Sort order" title="Sort order"></button>
       <button class="btn" id="hid" aria-pressed="false" title="Show hidden files" aria-label="Show hidden files">${UI.eye}</button>
       <button class="btn" id="newdir" style="--b:var(--p4)" title="New folder" aria-label="New folder">+<span class="btn-lbl"> Folder</span></button>
     </div>

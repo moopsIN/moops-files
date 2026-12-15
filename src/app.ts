@@ -285,6 +285,18 @@ export function startApp(frame: Frame, os: Os, toast: Toast, store: SettingsStor
     $<HTMLButtonElement>("#up").disabled = !parentOf(S.path);
     $<HTMLButtonElement>("#newdir").disabled = special();
     $<HTMLSelectElement>("#sort").disabled = inComputer();
+    // Direction button: what each order means for the chosen sort (user request 2026-12-15).
+    const ORDER: Record<SortKey, [string, string]> = {
+      name: ["A to Z", "Z to A"], date: ["Oldest first", "Newest first"], size: ["Smallest first", "Largest first"], kind: ["A to Z", "Z to A"],
+    };
+    const dirBtn = $<HTMLButtonElement>("#sortdir");
+    const asc = S.dir > 0;
+    const words = ORDER[S.sort][asc ? 0 : 1];
+    dirBtn.innerHTML = asc ? UI.asc : UI.desc;
+    dirBtn.setAttribute("aria-label", `Sort order: ${words}`);
+    dirBtn.title = `${words} — click for ${ORDER[S.sort][asc ? 1 : 0]}`;
+    dirBtn.dataset.dir = asc ? "asc" : "desc";
+    dirBtn.disabled = inComputer();
     $<HTMLButtonElement>("#hid").disabled = inComputer();
     $<HTMLSelectElement>("#sort").value = S.sort;
     $("#hid").setAttribute("aria-pressed", String(S.hidden));
@@ -648,10 +660,10 @@ export function startApp(frame: Frame, os: Os, toast: Toast, store: SettingsStor
   });
   $<HTMLInputElement>("#sz").addEventListener("input", (e) => setSize(Number((e.target as HTMLInputElement).value)));
   $<HTMLSelectElement>("#sort").addEventListener("change", (e) => {
-    S.sort = (e.target as HTMLSelectElement).value as SortKey;
-    S.dir = 1;
+    S.sort = (e.target as HTMLSelectElement).value as SortKey; // keeps the current direction
     refresh(false);
   });
+  $("#sortdir").addEventListener("click", () => { S.dir = -S.dir as 1 | -1; refresh(false); });
 
   function toggleHidden() { S.hidden = !S.hidden; store.update({ showHidden: S.hidden }); refresh(false); }
 

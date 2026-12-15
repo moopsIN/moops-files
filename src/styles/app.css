@@ -640,6 +640,10 @@ kbd {
 /* 700–899: sidebar collapses to icons, expands on hover; info column 220px */
 @media (max-width: 899px) {
   .app { --side: 64px; --info: 220px; }
+  /* tighter files toolbar so the folder name keeps its room */
+  .bar { gap: 6px; padding-left: 10px; padding-right: 10px; }
+  .bar > .btn { min-width: 34px; min-height: 36px; padding: 0 8px; }
+  .bar select { height: 36px; max-width: 92px; padding-left: 10px; font-size: 13px; }
   .side { position: relative; z-index: 30; width: 64px; padding: 14px 8px; transition: width 0.2s var(--spring); }
   .side .grph, .side em, .side .nav span { opacity: 0; transition: opacity 0.12s; }
   .side:hover, .side:focus-within { width: 220px; }

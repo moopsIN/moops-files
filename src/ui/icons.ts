@@ -213,6 +213,9 @@ export const UI = {
   close: ui('<path d="M7 7l10 10M17 7 7 17"/>'),
   sidebar: ui('<rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M9.5 4v16M5.5 8.5h1.5M5.5 12h1.5"/>'),
   chev: ui('<path d="m7 10 5 5 5-5"/>', ' class="chev"'),
+  /** Sort order: small-to-big bars with an arrow up (ascending) or down (descending). */
+  asc: ui('<path d="M7 20V5M3 9l4-4 4 4"/><path d="M14 8h3M14 13h5M14 18h7"/>', ' stroke-width="2.3"'),
+  desc: ui('<path d="M7 4v15M3 15l4 4 4-4"/><path d="M14 6h7M14 11h5M14 16h3"/>', ' stroke-width="2.3"'),
   eye: ui('<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>', ' stroke-width="2.2"'),
 };
 
