@@ -156,6 +156,8 @@ pub struct Settings {
     pub menu_hidden: Vec<String>,
     /// Preferred terminal app, or "auto".
     pub terminal: String,
+    /// Previews for images and videos in Grid and Compact views (Phase 9).
+    pub thumbnails: bool,
     // ---- tabs (Phase 9) ----
     /// Reopen the tabs from last time when the app starts.
     pub reopen_tabs: bool,
@@ -199,6 +201,7 @@ impl Default for Settings {
             menu_folder: Vec::new(),
             menu_hidden: Vec::new(),
             terminal: "auto".into(),
+            thumbnails: true,
             reopen_tabs: true,
             open_tabs: Vec::new(),
             active_tab: 0,

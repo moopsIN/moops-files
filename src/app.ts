@@ -451,10 +451,59 @@ export function startApp(frame: Frame, os: Os, toast: Toast, store: SettingsStor
     (e.isSymlink ? `<i class="badge" title="Shortcut">${BADGES.link}</i>` : "") +
     (e.readonly && e.kind !== "dir" ? `<i class="badge b2" title="Read-only">${BADGES.locked}</i>` : "");
 
-  const itemHtml = (e: Entry, i: number) =>
-    `<div class="it${S.sel.set.has(e.path) ? " sel" : ""}${e.hidden ? " hid" : ""}${clip?.mode === "cut" && clip.paths.includes(e.path) ? " cut" : ""}${fresh.has(e.path) ? " fresh" : ""}" data-p="${esc(e.path)}" style="--i:${Math.min(i, 30)}">` +
-    `<span class="hd"><span class="ic">${iconFor(e)}${badgesFor(e)}</span><span class="nm">${esc(displayName(e.name, e.kind === "dir", store.get().showExtensions))}</span></span>` +
+  // ---------- thumbnails (Phase 9): previews for images and videos, fetched as they scroll into view ----------
+  const thumbUrls = new Map<string, string | null>(); // "path|size|modified" → URL, or null when there's none
+  const thumbKey = (e: Entry) => `${e.path}|${e.size}|${e.modified}`;
+  const wantsThumb = (e: Entry) =>
+    store.get().thumbnails && S.view !== "list" && (e.kind === "img" || e.kind === "video") && !special();
+  const thumbHtml = (url: string, video: boolean) =>
+    `<span class="tmb${video ? " vid" : ""}"><img src="${esc(url)}" alt="" draggable="false" decoding="async">${video ? '<i class="play" aria-hidden="true"></i>' : ""}</span>`;
+  const thumbQueue: Entry[] = [];
+  const thumbAsked = new Set<string>();
+  let thumbBusy = 0;
+  const thumbIO = new IntersectionObserver((seen) => {
+    for (const it of seen) {
+      if (!it.isIntersecting) continue;
+      thumbIO.unobserve(it.target);
+      const e = byPath.get((it.target as HTMLElement).dataset.p!);
+      if (e) askThumb(e);
+    }
+  }, { root: files, rootMargin: "240px" });
+  function askThumb(e: Entry) {
+    const k = thumbKey(e);
+    if (thumbUrls.has(k) || thumbAsked.has(k)) return;
+    thumbAsked.add(k);
+    thumbQueue.push(e);
+    pumpThumbs();
+  }
+  function pumpThumbs() {
+    while (thumbBusy < 3 && thumbQueue.length) {
+      const e = thumbQueue.shift()!;
+      thumbBusy++;
+      api.thumbnail(e.path).catch(() => null).then((url) => {
+        thumbUrls.set(thumbKey(e), url);
+        thumbAsked.delete(thumbKey(e));
+        if (url) placeThumb(e, url);
+      }).finally(() => { thumbBusy--; pumpThumbs(); });
+    }
+  }
+  function placeThumb(e: Entry, url: string) {
+    const el = files.querySelector<HTMLElement>(`.it[data-p="${CSS.escape(e.path)}"]`);
+    const ic = el?.querySelector(".ic");
+    if (!el || !ic || !wantsThumb(e)) return;
+    ic.innerHTML = thumbHtml(url, e.kind === "video") + badgesFor(e);
+    el.classList.replace("tq", "th");
+  }
+  /** Watch the newly drawn items that still show an icon instead of their preview. */
+  const observeThumbs = () => files.querySelectorAll<HTMLElement>(".it.tq").forEach((el) => thumbIO.observe(el));
+
+  const itemHtml = (e: Entry, i: number) => {
+    const thumb = wantsThumb(e) ? thumbUrls.get(thumbKey(e)) : null;
+    const queued = wantsThumb(e) && thumb === undefined;
+    return `<div class="it${S.sel.set.has(e.path) ? " sel" : ""}${e.hidden ? " hid" : ""}${clip?.mode === "cut" && clip.paths.includes(e.path) ? " cut" : ""}${fresh.has(e.path) ? " fresh" : ""}${thumb ? " th" : queued ? " tq" : ""}" data-p="${esc(e.path)}" style="--i:${Math.min(i, 30)}">` +
+    `<span class="hd"><span class="ic">${thumb ? thumbHtml(thumb, e.kind === "video") : iconFor(e)}${badgesFor(e)}</span><span class="nm">${esc(displayName(e.name, e.kind === "dir", store.get().showExtensions))}</span></span>` +
     `<span class="k">${KINDS[e.kind].label}</span><span class="sz">${e.kind === "dir" ? "—" : fmtSize(e.size)}</span><span class="dt">${fmtDate(e.modified)}</span>${tags[e.path] ? `<i class="tag" style="background:${esc(tags[e.path])}"></i>` : ""}</div>`;
+  };
 
   function renderFiles(enter: boolean) {
     const token = ++renderToken;
@@ -462,6 +511,7 @@ export function startApp(frame: Frame, os: Os, toast: Toast, store: SettingsStor
     const big = list.length > VIRTUAL_AT;
     virt?.destroy();
     virt = null;
+    thumbIO.disconnect();
     files.className = `files ${S.view}${enter && !big ? " enter" : ""}${big ? " virtual" : ""}`;
     if (enter && !big) setTimeout(() => token === renderToken && files.classList.remove("enter"), 900);
     if (enter) files.scrollTop = 0;
@@ -490,10 +540,11 @@ export function startApp(frame: Frame, os: Os, toast: Toast, store: SettingsStor
         virt = createVirtualWindow(files, {
           count: list.length,
           head,
-          render: (from, to) => list.slice(from, to).map((e, i) => itemHtml(e, from + i)).join(""),
+          render: (from, to) => { requestAnimationFrame(observeThumbs); return list.slice(from, to).map((e, i) => itemHtml(e, from + i)).join(""); },
         });
       } else {
         files.innerHTML = head + list.map(itemHtml).join("");
+        observeThumbs();
       }
       fresh.clear();
     }

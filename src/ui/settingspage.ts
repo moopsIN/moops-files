@@ -146,6 +146,8 @@ export function mountSettingsPage(o: SettingsPageOptions): SettingsPage {
         return [
           { title: "Showing files", rows: [
             { label: "Show hidden files", hint: "Files starting with a dot, and system files.", keywords: "dotfiles", control: () => sw("showHidden", "Show hidden files") },
+            { label: "Show thumbnails", hint: "Previews of images and videos in Grid and Compact views. List view keeps icons.", keywords: "preview thumbnail picture photo video image",
+              control: () => sw("thumbnails", "Show thumbnails") },
             { label: "Show file extensions", hint: "Like .pdf or .jpg. Renaming always shows the full name.", keywords: "extension suffix type", control: () => sw("showExtensions", "Show file extensions") },
             { label: "Folders before files", hint: "Off mixes folders in with files.", keywords: "folders first sort", control: () => sw("foldersFirst", "Folders before files") },
             { label: "Dates", hint: `For example: ${formatDate(sample, s.dateFormat)}`, keywords: "date format time modified relative iso",

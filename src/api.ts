@@ -1,5 +1,5 @@
 // The only place that calls Rust. Types mirror src-tauri/src/{fs_ops,places,error}.rs.
-import { invoke } from "@tauri-apps/api/core";
+import { convertFileSrc, invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { open as openDialog, save as saveDialog } from "@tauri-apps/plugin-dialog";
 
@@ -86,6 +86,11 @@ export const api = {
   pickSettingsExport: () =>
     saveDialog({ title: "Export settings", defaultPath: "Files by Moops settings.json", filters: [{ name: "Files by Moops settings", extensions: ["json"] }] }),
   ejectDrive: (path: string) => invoke<void>("eject_drive", { path }),
+  /** A displayable URL for an image/video thumbnail (cached on disk), or null when there's none. */
+  thumbnail: async (path: string): Promise<string | null> => {
+    const p = await invoke<string | null>("thumbnail", { path });
+    return !p ? null : p.startsWith("data:") ? p : convertFileSrc(p);
+  },
   /** Folder notes (SQLite, up to 300 characters each). */
   noteGet: (path: string) => invoke<string>("note_get", { path }),
   noteSet: (path: string, text: string) => invoke<void>("note_set", { path, text }),
@@ -182,6 +187,7 @@ export interface Settings {
   menuFolder: string[];
   menuHidden: string[];
   terminal: string;
+  thumbnails: boolean;
   reopenTabs: boolean;
   openTabs: string[];
   activeTab: number;

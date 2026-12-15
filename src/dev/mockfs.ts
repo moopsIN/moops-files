@@ -143,7 +143,7 @@ const MOCK_DEFAULTS: Settings = {
   showHidden: false, confirmTrash: false, showMascot: true, sidebarCollapsed: false, closedGroups: [],
   defaultSort: "name", sortDescending: false, foldersFirst: true, openOn: "double", dateFormat: "short", sizeUnits: "binary",
   showExtensions: true, watchFolders: true, hiddenPlaces: [], placeOrder: [], showDrives: true,
-  motion: "system", density: "comfortable", menuFile: [], menuFolder: [], menuHidden: [], terminal: "auto", reopenTabs: true, openTabs: [], activeTab: 0, 
+  motion: "system", density: "comfortable", menuFile: [], menuFolder: [], menuHidden: [], terminal: "auto", thumbnails: true, reopenTabs: true, openTabs: [], activeTab: 0, 
   tags: {}, pins: [],
   theme: { name: "Sherbet", ground: "#ffe9d9", pastels: ["#ffc8dd", "#bde0fe", "#caf0c4", "#fff1a6", "#dcc8ff"], accent: "#ff5d8f", folder: "#ffd166", radius: 14, shadow: 1.5, mascot: "#5f7d3a" },
 };
@@ -311,6 +311,16 @@ export function installMockFs(): void {
         deleteForever(targets);
         for (const k of [...notes.keys()]) if (targets.some((t) => k === t || k.startsWith(`${t}/`))) notes.delete(k);
         return null;
+      }
+      case "thumbnail": {
+        // A small made-up "photo" for images and videos (the real app makes them in Rust).
+        const name = nameOf(a.path).toLowerCase();
+        if (!/\.(jpe?g|png|gif|webp|bmp|tiff?|heic|svg|psd|mp4|mov|m4v|mkv|webm|avi)$/.test(name)) return null;
+        if (name.includes("broken")) return null;
+        let h = 0;
+        for (const ch of name) h = (h * 31 + ch.charCodeAt(0)) % 360;
+        const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 120"><defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="hsl(${h} 70% 72%)"/><stop offset="1" stop-color="hsl(${(h + 40) % 360} 60% 52%)"/></linearGradient></defs><rect width="160" height="120" fill="url(#g)"/><circle cx="118" cy="34" r="14" fill="hsl(${(h + 180) % 360} 90% 85%)"/><path d="M0 120 L48 62 L78 92 L104 70 L160 120 Z" fill="hsl(${(h + 90) % 360} 35% 32%)"/></svg>`;
+        return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
       }
       case "eject_drive": {
         const i = drives.findIndex((d) => d.path === a.path);
