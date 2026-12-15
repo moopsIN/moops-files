@@ -274,6 +274,7 @@ pub fn export_theme(t: &Theme, file: &Path) -> AppResult<()> {
 }
 
 #[cfg(test)]
+#[allow(clippy::field_reassign_with_default)] // tweak one field at a time for readability
 mod tests {
     use super::*;
     use tempfile::tempdir;
