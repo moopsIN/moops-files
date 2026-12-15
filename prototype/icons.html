@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MoopsFiles icon brainstorm</title>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--g:#ffe9d9;--p1:#ffc8dd;--p2:#bde0fe;--p3:#caf0c4;--p4:#fff1a6;--p5:#dcc8ff;--acc:#ff5d8f;--fold:#ffd166;--ink:#141414;--paper:#fff;--mute:#141414b0;--hair:#1414141f;--bg:var(--g)}
+.dark{--bg:#17161c;--paper:#24222c;--ink:#f1eee8;--mute:#f1eee8a6;--hair:#f1eee81f}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:500 15px/1.45 Archivo,system-ui,sans-serif;padding:24px max(16px,3vw) 60px}
+h1{font-size:30px;font-weight:800;letter-spacing:-.02em;margin:0 0 4px}
+h2{font-size:19px;font-weight:800;margin:0 0 4px}
+p{margin:0 0 12px;color:var(--mute);max-width:72ch}
+.top{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;margin-bottom:20px}
+.btn{border:2px solid #141414;border-radius:10px;background:#fff;color:#141414;font:inherit;font-weight:700;padding:8px 14px;box-shadow:2px 2px 0 #141414;cursor:pointer}
+.card{background:var(--paper);border:2px solid #141414;border-radius:14px;box-shadow:2px 2px 0 #141414;padding:18px;margin-bottom:16px}
+.dark .card{border-color:#8b8899;box-shadow:2px 2px 0 #000}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:14px 8px}
+.it{display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center;font-size:13px}
+.it svg{width:64px;height:64px;overflow:visible}
+.ramp{display:flex;align-items:flex-end;gap:18px;flex-wrap:wrap;margin-top:10px}
+.ramp div{display:flex;flex-direction:column;align-items:center;gap:4px;font-size:12px;color:var(--mute)}
+.tag{display:inline-block;font-size:12px;font-weight:700;border:1.5px solid currentColor;border-radius:99px;padding:0 8px;margin-left:6px;vertical-align:2px}
+.pick{background:var(--acc);color:#141414;border-color:#141414}
+ul{margin:6px 0 0;padding-left:18px;color:var(--mute)}
+</style>
+</head>
+<body>
+<div class="top">
+  <div><h1>Icon set brainstorm</h1><p>Three directions for file icons, plus folder emblems and status badges. All drawn as SVG with the theme's pastels and ink-black outlines, so they look the same on macOS, Windows and Linux and follow the theme. No text labels on icons.</p></div>
+  <button class="btn" id="mode">Dark mode</button>
+</div>
+
+<section class="card">
+  <h2>A · Glyph on the page <span class="tag pick">recommended</span></h2>
+  <p>Keep today's page shape (folded corner, pastel fill by category) and add one bold symbol in the lower half. Closest to what's in the app now, cheapest to recognise in a grid of mixed files, scales down cleanly.</p>
+  <div class="grid" id="a"></div>
+  <div class="ramp" id="ramp"></div>
+</section>
+
+<section class="card">
+  <h2>B · A shape per kind</h2>
+  <p>Each kind gets its own silhouette: photos are a polaroid, audio a vinyl record, video a film clapper, archives a parcel, code a terminal window. Most playful and distinctive; harder to keep consistent, and long lists look busier.</p>
+  <div class="grid" id="b"></div>
+</section>
+
+<section class="card">
+  <h2>C · Page + sticker</h2>
+  <p>A plain page with a round neo-brutalist sticker on the corner carrying the symbol (outline + hard shadow). Very on-brand and readable; the sticker gets small in list and compact views.</p>
+  <div class="grid" id="c"></div>
+</section>
+
+<section class="card">
+  <h2>Folders: emblem on the lid</h2>
+  <p>The current folder shape with a small symbol embossed on the front for special folders and drives. Ordinary folders stay plain; tagged folders keep their colour dot.</p>
+  <div class="grid" id="f"></div>
+</section>
+
+<section class="card">
+  <h2>Status badges</h2>
+  <p>Small round badges on the corner, combinable with any direction above.</p>
+  <div class="grid" id="s"></div>
+</section>
+
+<section class="card">
+  <h2>Rules for whichever we pick</h2>
+  <ul>
+    <li>One 48-unit grid, 2.4 stroke, round caps and joins, ink-black outline on a theme pastel fill (works in light and dark).</li>
+    <li>Readable from 16 px (compact/list) to 160 px; below ~28 px the symbol simplifies (fewer strokes).</li>
+    <li>Kinds come from the file extension in Rust, so all OSes agree; one SVG <code>&lt;symbol&gt;</code> sprite, no image files.</li>
+    <li>Colour by family: images/PDF pink (p1), documents blue (p2), code/sheets green (p3), archives/disks yellow (p4), audio/video lilac (p5).</li>
+  </ul>
+</section>
+
+<script>
+{
+const K = "#141414";
+const S = (d, extra = "") => `<g fill="none" stroke="${K}" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" ${extra}>${d}</g>`;
+const F = (d) => `<g fill="${K}">${d}</g>`;
+const page = (fill) => `<path d="M8 3h22l12 12v36a3 3 0 0 1-3 3H8a3 3 0 0 1-3-3V6a3 3 0 0 1 3-3z" fill="${fill}" stroke="${K}" stroke-width="2.4" stroke-linejoin="round"/><path d="M30 3v12h12" fill="#fff" stroke="${K}" stroke-width="2.4" stroke-linejoin="round"/>`;
+
+// Glyphs drawn in the lower half of a 48x56 page (centre ~24,37)
+const G = {
+  image: S('<path d="M13 45l7-9 5 5 4-4 7 8z"/>') + F('<circle cx="31" cy="29" r="3"/>'),
+  audio: S('<path d="M28 27v14M28 27l7 3"/>') + F('<circle cx="24.5" cy="41.5" r="3.6"/>'),
+  video: S('<rect x="13" y="30" width="22" height="14" rx="3"/>') + F('<path d="M21.5 33.5l7 3.5-7 3.5z"/>'),
+  code: S('<path d="M19 31l-5.5 6 5.5 6M29 31l5.5 6-5.5 6M26 29.5l-4 15"/>'),
+  archive: F('<rect x="21" y="5" width="3" height="3"/><rect x="24" y="8" width="3" height="3"/><rect x="21" y="11" width="3" height="3"/><rect x="24" y="14" width="3" height="3"/><rect x="21" y="17" width="3" height="3"/><rect x="24" y="20" width="3" height="3"/>') + S('<rect x="19.5" y="26" width="9" height="12" rx="2"/><path d="M24 31v3"/>'),
+  pdf: S('<circle cx="24" cy="34" r="6"/><path d="M20.5 39l-2 7 5.5-3 5.5 3-2-7"/>'),
+  sheet: S('<rect x="13" y="29" width="22" height="16" rx="2"/><path d="M13 34.5h22M13 40h22M20.5 29v16M27.5 29v16"/>'),
+  doc: S('<path d="M13 30h22M13 36h22M13 42h14"/>'),
+  disk: S('<circle cx="24" cy="37" r="8"/>') + F('<circle cx="24" cy="37" r="2.2"/>'),
+  slides: S('<rect x="13" y="28" width="22" height="15" rx="2"/>') + F('<rect x="17" y="36" width="3" height="4"/><rect x="22.5" y="33" width="3" height="7"/><rect x="28" y="31" width="3" height="9"/>'),
+  font: S('<path d="M16 45l8-17 8 17M19 39h10"/>'),
+  model: S('<path d="M24 28l9 5v10l-9 5-9-5V33z M15 33l9 5 9-5M24 38v10"/>'),
+  ebook: S('<path d="M24 32c-3-2-7-2-11-1v13c4-1 8-1 11 1 3-2 7-2 11-1V31c-4-1-8-1-11 1zM24 32v13"/>'),
+  app: S('<circle cx="24" cy="37" r="4.5"/><path d="M24 27.5v3M24 43.5v3M14.5 37h3M30.5 37h3M17.3 30.3l2.1 2.1M28.6 41.6l2.1 2.1M17.3 43.7l2.1-2.1M28.6 32.4l2.1-2.1"/>'),
+  database: S('<ellipse cx="24" cy="30.5" rx="9" ry="3.5"/><path d="M15 30.5v12c0 2 4 3.5 9 3.5s9-1.5 9-3.5v-12M15 36.5c0 2 4 3.5 9 3.5s9-1.5 9-3.5"/>'),
+  key: S('<circle cx="19" cy="37" r="5"/><path d="M24 37h11M31 37v4M34.5 37v3"/>'),
+  calendar: S('<rect x="14" y="29" width="20" height="16" rx="2"/><path d="M14 34h20M19 27v4M29 27v4"/>') + F('<rect x="18" y="37.5" width="3.5" height="3.5"/>'),
+  contact: S('<circle cx="24" cy="33" r="4"/><path d="M16.5 45c1-4 4-6 7.5-6s6.5 2 7.5 6"/>'),
+  email: S('<rect x="13" y="30" width="22" height="15" rx="2"/><path d="M13.5 31l10.5 8 10.5-8"/>'),
+  web: S('<circle cx="24" cy="37" r="8.5"/><path d="M15.5 37h17M24 28.5c-3 3-3 14 0 17M24 28.5c3 3 3 14 0 17"/>'),
+  file: "",
+};
+const KIND = [
+  ["image", "Image", "--p1"], ["audio", "Audio", "--p5"], ["video", "Video", "--p5"], ["code", "Code", "--p3"],
+  ["archive", "Archive", "--p4"], ["pdf", "PDF", "--p1"], ["sheet", "Spreadsheet", "--p3"], ["doc", "Document", "--p2"],
+  ["disk", "Disk image", "--p4"], ["slides", "Presentation", "--p1"], ["font", "Font", "--p2"], ["model", "3D model", "--p5"],
+  ["ebook", "E-book", "--p2"], ["app", "App / program", "--p3"], ["database", "Database", "--p4"], ["key", "Key / certificate", "--p4"],
+  ["calendar", "Calendar", "--p2"], ["contact", "Contact", "--p1"], ["email", "Email", "--p2"], ["web", "Web page", "--p3"], ["file", "Other", "--soft"],
+];
+const fill = (v) => (v === "--soft" ? "#e9e6e1" : `var(${v})`);
+const svg = (vb, inner) => `<svg viewBox="${vb}" aria-hidden="true">${inner}</svg>`;
+const tile = (inner, label, vb = "0 0 48 56") => `<div class="it">${svg(vb, inner)}<span>${label}</span></div>`;
+
+// A: glyph on page
+document.getElementById("a").innerHTML = KIND.map(([k, l, c]) => tile(page(fill(c)) + G[k], l)).join("");
+document.getElementById("ramp").innerHTML = [16, 24, 40, 64, 112].map((s) =>
+  `<div><svg viewBox="0 0 48 56" style="width:${s}px;height:${s * 56 / 48}px">${page(fill("--p5")) + G.audio}</svg>${s}px</div>`).join("");
+
+// B: a shape per kind (selection of the main kinds)
+const B = {
+  image: [`<rect x="6" y="6" width="36" height="44" rx="3" fill="var(--p1)" stroke="${K}" stroke-width="2.4"/><rect x="11" y="11" width="26" height="24" rx="1.5" fill="#fff" stroke="${K}" stroke-width="2.2"/>` + S('<path d="M13 33l7-8 5 5 4-4 6 7"/>') + F('<circle cx="30" cy="17" r="2.5"/>'), "Image · polaroid"],
+  audio: [`<circle cx="24" cy="28" r="20" fill="var(--p5)" stroke="${K}" stroke-width="2.4"/>` + S('<circle cx="24" cy="28" r="13" stroke-width="1.6" opacity=".45"/><circle cx="24" cy="28" r="8.5" stroke-width="1.6" opacity=".45"/>') + `<circle cx="24" cy="28" r="5" fill="#fff" stroke="${K}" stroke-width="2.4"/>`, "Audio · vinyl"],
+  video: [`<rect x="5" y="18" width="38" height="30" rx="3" fill="var(--p5)" stroke="${K}" stroke-width="2.4"/><path d="M5 10l36-6 2 9-36 6z" fill="#fff" stroke="${K}" stroke-width="2.4" stroke-linejoin="round"/>` + S('<path d="M13 8.5l4 8M23 7l4 8M33 5.5l4 8"/>') + F('<path d="M20 26l10 7-10 7z"/>'), "Video · clapper"],
+  archive: [`<path d="M6 16l18-9 18 9v26l-18 9-18-9z" fill="var(--p4)" stroke="${K}" stroke-width="2.4" stroke-linejoin="round"/>` + S('<path d="M6 16l18 9 18-9M24 25v26M15 11.5l18 9"/>'), "Archive · parcel"],
+  code: [`<rect x="4" y="9" width="40" height="36" rx="4" fill="var(--p3)" stroke="${K}" stroke-width="2.4"/>` + S('<path d="M4 17h40"/><path d="M12 26l6 5-6 5M22 37h12"/>') + F('<circle cx="9" cy="13" r="1.4"/><circle cx="13.5" cy="13" r="1.4"/>'), "Code · terminal"],
+  sheet: [`<rect x="6" y="6" width="36" height="44" rx="3" fill="var(--p3)" stroke="${K}" stroke-width="2.4"/>` + S('<path d="M6 17h36M6 28h36M6 39h36M18 6v44M30 6v44"/>'), "Spreadsheet · grid card"],
+  pdf: [page("var(--p1)") + `<path d="M30 40l5 12-5-3-5 3z" fill="var(--acc)" stroke="${K}" stroke-width="2" stroke-linejoin="round"/>` + S('<path d="M12 22h18M12 28h18M12 34h12"/>'), "PDF · ribbon"],
+  disk: [`<rect x="5" y="14" width="38" height="28" rx="5" fill="var(--p4)" stroke="${K}" stroke-width="2.4"/>` + S('<path d="M5 33h38"/>') + F('<circle cx="36" cy="37.5" r="2"/>'), "Disk image · drive"],
+};
+document.getElementById("b").innerHTML = Object.values(B).map(([inner, l]) => tile(inner, l)).join("");
+
+// C: page + sticker
+const sticker = (k, c) => `<g transform="translate(19 25) scale(.62)"><circle cx="24" cy="37" r="17" fill="${fill(c)}" stroke="${K}" stroke-width="3.2"/><circle cx="26.5" cy="39.5" r="17" fill="${K}" opacity="0"/>${G[k]}</g>`;
+const plain = `<path d="M8 3h22l12 12v36a3 3 0 0 1-3 3H8a3 3 0 0 1-3-3V6a3 3 0 0 1 3-3z" fill="#fff" stroke="${K}" stroke-width="2.4" stroke-linejoin="round"/><path d="M30 3v12h12" fill="#f1eee8" stroke="${K}" stroke-width="2.4" stroke-linejoin="round"/>` + S('<path d="M11 14h12M11 20h16M11 26h10" stroke-width="2" opacity=".3"/>');
+const shadow = (k) => `<circle cx="${19 + 24 * 0.62 + 1.6}" cy="${25 + 37 * 0.62 + 1.6}" r="${17 * 0.62}" fill="${K}"/>`;
+document.getElementById("c").innerHTML = KIND.slice(0, 12).map(([k, l, c]) => tile(plain + shadow(k) + sticker(k, c), l)).join("");
+
+// Folders with lid emblems (64x52 like the app)
+const folder = (fillv, emblem = "") =>
+  `<path d="M3 9a4 4 0 0 1 4-4h15l6 6h29a4 4 0 0 1 4 4v29a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4z" fill="${fillv}" stroke="${K}" stroke-width="2.6" stroke-linejoin="round" style="filter:brightness(.8)"/>` +
+  `<path d="M3 19a3 3 0 0 1 3-3h52a3 3 0 0 1 3 3v25a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4z" fill="${fillv}" stroke="${K}" stroke-width="2.6" stroke-linejoin="round"/>` +
+  (emblem ? `<g transform="translate(20 20) scale(.5)">${emblem}</g>` : "");
+const E = {
+  home: S('<path d="M8 24l16-14 16 14M13 20v20h22V20M21 40V30h6v10"/>', 'stroke-width="4"'),
+  desktop: S('<rect x="7" y="10" width="34" height="22" rx="2"/><path d="M18 40h12M24 32v8"/>', 'stroke-width="4"'),
+  documents: S('<path d="M13 8h15l8 8v26H13z M28 8v8h8M18 26h13M18 32h13"/>', 'stroke-width="4"'),
+  downloads: S('<path d="M24 8v24M14 23l10 10 10-10M11 40h26"/>', 'stroke-width="4"'),
+  pictures: S('<path d="M8 38l11-13 8 8 6-6 8 11z"/><circle cx="31" cy="14" r="4"/>', 'stroke-width="4"'),
+  music: S('<path d="M28 8v24M28 8l10 4"/><circle cx="22" cy="34" r="6"/>', 'stroke-width="4"'),
+  videos: S('<rect x="7" y="11" width="34" height="26" rx="4"/><path d="M21 18l9 6-9 6z"/>', 'stroke-width="4"'),
+  code: S('<path d="M17 13l-9 11 9 11M31 13l9 11-9 11M27 10l-6 28"/>', 'stroke-width="4"'),
+  pinned: S('<path d="M24 7l5 11 12 1-9 8 3 12-11-6-11 6 3-12-9-8 12-1z"/>', 'stroke-width="4"'),
+  cloud: S('<path d="M14 36h21a8 8 0 0 0 0-16 11 11 0 0 0-21-2 9 9 0 0 0 0 18z"/>', 'stroke-width="4"'),
+  locked: S('<rect x="12" y="21" width="24" height="18" rx="3"/><path d="M17 21v-5a7 7 0 0 1 14 0v5"/>', 'stroke-width="4"'),
+};
+const FOLD = [["", "Folder"], ["home", "Home"], ["desktop", "Desktop"], ["documents", "Documents"], ["downloads", "Downloads"], ["pictures", "Pictures"], ["music", "Music"], ["videos", "Videos / Movies"], ["code", "Projects / code"], ["pinned", "Pinned"], ["cloud", "Cloud (iCloud, OneDrive…)"], ["locked", "No access"]];
+const drive = (e) => `<rect x="4" y="12" width="56" height="30" rx="6" fill="var(--p4)" stroke="${K}" stroke-width="2.6"/><path d="M4 30h56" stroke="${K}" stroke-width="2.4"/><circle cx="50" cy="36" r="2.6" fill="${K}"/>${e}`;
+const usb = `<rect x="18" y="16" width="30" height="26" rx="4" fill="var(--p4)" stroke="${K}" stroke-width="2.6"/><rect x="48" y="22" width="10" height="14" rx="2" fill="#fff" stroke="${K}" stroke-width="2.4"/><path d="M52 26v2M55 26v2" stroke="${K}" stroke-width="2"/>`;
+document.getElementById("f").innerHTML =
+  FOLD.map(([e, l]) => tile(folder("var(--fold)", E[e] ?? ""), l, "0 0 64 52")).join("") +
+  tile(drive(""), "Main drive", "0 0 64 52") + tile(usb, "USB / removable", "0 0 64 52") +
+  tile(drive(S('<circle cx="16" cy="21" r="5"/><path d="M11 21h10M16 16c-2 2-2 8 0 10M16 16c2 2 2 8 0 10" stroke-width="1.6"/>')), "Network drive", "0 0 64 52");
+
+// Status badges on a document
+const badge = (inner, c) => `<g transform="translate(28 36)"><circle cx="9" cy="9" r="9" fill="${c}" stroke="${K}" stroke-width="2.2"/>${inner}</g>`;
+const BADGES = [
+  [S('<path d="M5 12c0-4 3-6 7-6M9 3.5l3 2.5-3 2.5" stroke-width="2"/>'), "#fff", "Shortcut / link"],
+  [S('<rect x="4.5" y="8" width="9" height="6.5" rx="1"/><path d="M6.5 8V6a2.5 2.5 0 0 1 5 0v2" stroke-width="1.8"/>'), "#fff", "Locked / read-only"],
+  [S('<path d="M5 13h8a3 3 0 0 0 0-6 4 4 0 0 0-7.5-.5A3 3 0 0 0 5 13z" stroke-width="1.8"/>'), "#fff", "Cloud only"],
+  [S('<path d="M5 9.5l2.8 2.8L13 6.5" stroke-width="2.2"/>'), "var(--p3)", "Synced"],
+  [S('<path d="M9 5v5M9 13v.5" stroke-width="2.4"/>'), "var(--acc)", "Problem / error"],
+];
+document.getElementById("s").innerHTML = BADGES.map(([b, c, l]) => tile(page("var(--p2)") + G.doc + badge(b, c), l)).join("");
+
+document.getElementById("mode").addEventListener("click", (e) => {
+  const d = document.body.classList.toggle("dark");
+  e.target.textContent = d ? "Light mode" : "Dark mode";
+});
+}
+</script>
+</body>
+</html>
