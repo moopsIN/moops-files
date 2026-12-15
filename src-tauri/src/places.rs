@@ -20,6 +20,8 @@ pub struct Drive {
     pub total: u64,
     pub available: u64,
     pub removable: bool,
+    /// Network share (SMB, NFS, AFP, WebDAV…), for the drive icon.
+    pub network: bool,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -95,12 +97,29 @@ fn drives() -> Vec<Drive> {
                 total: d.total_space(),
                 available: d.available_space(),
                 removable: d.is_removable(),
+                network: is_network_fs(&d.file_system().to_string_lossy()),
             }
         })
         .collect();
     v.sort_by(|a, b| a.path.cmp(&b.path));
     v.dedup_by(|a, b| a.path == b.path);
     v
+}
+
+pub fn is_network_fs(fs: &str) -> bool {
+    let fs = fs.to_ascii_lowercase();
+    [
+        "smbfs",
+        "smb",
+        "cifs",
+        "nfs",
+        "afpfs",
+        "webdav",
+        "fuse.sshfs",
+        "9p",
+    ]
+    .iter()
+    .any(|n| fs == *n || fs.starts_with(&format!("{n}4")))
 }
 
 fn drive_label(path: &str) -> String {
@@ -135,6 +154,7 @@ pub fn storage_for(path: &Path) -> Option<Drive> {
                 total: d.total_space(),
                 available: d.available_space(),
                 removable: d.is_removable(),
+                network: is_network_fs(&d.file_system().to_string_lossy()),
             }
         })
 }
@@ -169,6 +189,16 @@ mod tests {
         assert!(is_user_drive("/Volumes/USB"));
         assert!(!is_user_drive("/System/Volumes/Data"));
         assert!(!is_user_drive("/private/var/vm"));
+    }
+
+    #[test]
+    fn recognises_network_file_systems() {
+        for fs in ["smbfs", "NFS", "nfs4", "cifs", "afpfs", "webdav"] {
+            assert!(is_network_fs(fs), "{fs}");
+        }
+        for fs in ["apfs", "ext4", "ntfs", "exfat", "btrfs"] {
+            assert!(!is_network_fs(fs), "{fs}");
+        }
     }
 
     #[test]
