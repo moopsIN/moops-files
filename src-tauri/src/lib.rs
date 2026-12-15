@@ -7,6 +7,7 @@ mod menu;
 mod ops;
 mod places;
 mod settings;
+mod terminal;
 mod trash_view;
 mod watcher;
 mod window;
@@ -54,6 +55,7 @@ pub fn run() {
             commands::trash_restore,
             commands::trash_purge,
             commands::trash_empty,
+            commands::open_terminal,
         ])
         .manage(commands::Ops::default())
         .manage(watcher::FolderWatcher::default())

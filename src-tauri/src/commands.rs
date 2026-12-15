@@ -321,3 +321,10 @@ pub async fn trash_purge(ids: Vec<String>) -> AppResult<()> {
 pub async fn trash_empty() -> AppResult<()> {
     blocking(trash_view::empty).await
 }
+
+// ---------- Phase 7: Open in Terminal ----------
+
+#[tauri::command]
+pub async fn open_terminal(path: String) -> AppResult<String> {
+    blocking(move || crate::terminal::open(&PathBuf::from(path))).await
+}
