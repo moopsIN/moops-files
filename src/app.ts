@@ -4,14 +4,15 @@ import { api, asAppError, friendlyError, type AppError, type Entry, type Places,
 /** The Trash, shown as a virtual location on Windows/Linux. */
 const TRASH = "trash:";
 import {
-  clickSelect, crumbs, displayName, emptySelection, filterEntries, formatDate, formatSize, moveSelection,
+  clickSelect, crumbs, displayName, emptySelection, orderByIds, filterEntries, formatDate, formatSize, moveSelection,
   parentPath, pruneSelection, selectAll, sortEntries, type Selection, type SortKey,
 } from "./logic";
 import type { Os } from "./platform";
 import { labelFor, revealLabel } from "./keys";
 import { forgetPaths, getFolderView, movePaths, setFolderView, setTag, TAG_COLORS, togglePin, type Tags } from "./prefs";
 import type { SettingsStore } from "./settings";
-import { openThemePanel } from "./ui/themepanel";
+import { closeThemePanel, openThemePanel } from "./ui/themepanel";
+import { mountSettingsPage } from "./ui/settingspage";
 import { BADGES, binIcon, driveIcon, esc, type Emblem, fileIcon, folderIcon, KINDS } from "./ui/icons";
 import { confirmDialog } from "./ui/confirm";
 import { moops } from "./ui/mascot";
@@ -212,7 +213,7 @@ export function startApp(frame: Frame, os: Os, toast: Toast, store: SettingsStor
     const p = S.places;
     if (!p) return;
     const st = store.get();
-    $("#places").innerHTML = orderPlaces(p.places, st.placeOrder).filter((pl) => !st.hiddenPlaces.includes(pl.id)).map((pl) =>
+    $("#places").innerHTML = orderByIds(p.places, st.placeOrder).filter((pl) => !st.hiddenPlaces.includes(pl.id)).map((pl) =>
       `<button data-go="${esc(pl.path)}" class="${S.path === pl.path ? "on" : ""}" title="${esc(pl.path)}">${folderIcon(PLACE_FILLS[pl.id] ?? "var(--p2)", PLACE_EMBLEMS[pl.id])}<span>${esc(pl.label)}</span></button>`,
     ).join("");
     const pinHtml = pins.map((pp) =>
@@ -248,12 +249,6 @@ export function startApp(frame: Frame, os: Os, toast: Toast, store: SettingsStor
     const h = (e.target as Element).closest<HTMLElement>(".grph");
     if (h) toggleGroup(h.closest<HTMLElement>(".grp")!.dataset.grp as SideGroup);
   });
-
-  /** Places in the user's order (Settings → Sidebar); ones not in the saved order keep their usual place after. */
-  function orderPlaces<T extends { id: string }>(list: readonly T[], order: readonly string[]): T[] {
-    const rank = (id: string) => { const i = order.indexOf(id); return i < 0 ? order.length + list.findIndex((x) => x.id === id) : i; };
-    return [...list].sort((a, b) => rank(a.id) - rank(b.id));
-  }
 
   function renderBar() {
     const home = S.places?.home ?? "";
@@ -464,7 +459,7 @@ export function startApp(frame: Frame, os: Os, toast: Toast, store: SettingsStor
     if (t.closest("#up")) goUp();
     if (t.closest("#hid")) toggleHidden();
     if (t.closest("#newdir")) void newItem("dir");
-    if (t.closest("#theme-btn")) openThemePanel({ button: $("#theme-btn"), store, toast, onSettings: applySettings });
+    if (t.closest("#theme-btn")) openThemePanel({ button: $("#theme-btn"), store, toast, onSettings: applySettings, onAllSettings: () => settings.open() });
   });
   // Clicking the empty part of the path bar switches it to a text field; crumbs still navigate.
   $("#crumbs").addEventListener("click", (e) => { if (e.target === e.currentTarget) editPath(); });
@@ -541,6 +536,13 @@ export function startApp(frame: Frame, os: Os, toast: Toast, store: SettingsStor
     const mod = e.metaKey || e.ctrlKey;
     const k = e.key.toLowerCase();
     const run = (f: () => void) => { e.preventDefault(); f(); };
+    if (mod && k === ",") return run(toggleSettings);
+    if (settings.isOpen()) {
+      // File shortcuts are off while Settings is open; Escape (outside a dialog) goes back.
+      if (e.key === "Escape" && !document.querySelector(".modal-back")) run(() => settings.close());
+      if (mod && e.altKey && e.code === "KeyS") run(() => {});
+      return;
+    }
     if (mod && k === "i") return run(() => frame.toggleInfo());
     if (mod && e.altKey && e.code === "KeyS") return run(toggleSidebar);
     if (mod && k === "l") return run(editPath);
@@ -912,6 +914,25 @@ export function startApp(frame: Frame, os: Os, toast: Toast, store: SettingsStor
     return s < 45 ? "just now" : s < 3600 ? `${Math.round(s / 60)}m` : `${Math.round(s / 3600)}h`;
   };
 
+  // ---------- full Settings page ----------
+  const settings = mountSettingsPage({
+    nav: $("#setnav"), page: $("#setpage"), store, os: S.os, toast,
+    onSettings: applySettings,
+    places: () => S.places,
+    pins: () => pins,
+    setPins: (p) => { setTP({ tags, pins: p }); renderSidebar(); },
+    clearActivity: () => { activity.length = 0; renderActivity(); },
+    onToggle: (open) => {
+      closeMenu();
+      closeThemePanel();
+      frame.toggleInfo(false);
+      root.classList.remove("searching");
+      root.classList.toggle("in-settings", open);
+      if (!open) files.focus({ preventScroll: true });
+    },
+  });
+  function toggleSettings() { if (settings.isOpen()) settings.close(); else settings.open(); }
+
   function renderActivity() {
     const c = root.querySelector<HTMLElement>("#actc");
     if (!c) return;
@@ -1027,6 +1048,7 @@ export function startApp(frame: Frame, os: Os, toast: Toast, store: SettingsStor
       smaller: () => setSize(S.size - 8),
       hidden: toggleHidden,
       info: () => frame.toggleInfo(),
+      settings: () => settings.open(),
       sidebar: toggleSidebar,
       refresh: () => void reload(),
       back: goBack,
@@ -1044,7 +1066,11 @@ export function startApp(frame: Frame, os: Os, toast: Toast, store: SettingsStor
     };
     actions[name]?.();
   }
-  void api.onMenu((id) => { if (!renaming) runAction(id); }).catch(() => {});
+  void api.onMenu((id) => {
+    if (renaming) return;
+    if (settings.isOpen() && id !== "settings") settings.close(); // menu-bar actions act on the files
+    runAction(id);
+  }).catch(() => {});
 
   // Menu-bar Cut / Copy / Paste clicks reach the page as clipboard events.
   const notTyping = (e: Event) => !(e.target as Element).closest?.("input, textarea");

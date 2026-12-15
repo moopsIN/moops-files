@@ -20,6 +20,8 @@ pub fn install(app: &tauri::App) -> tauri::Result<()> {
         &[
             &PredefinedMenuItem::about(h, Some("About MoopsFiles"), None)?,
             &sep()?,
+            &item("settings", "Settings…", Some("CmdOrCtrl+Comma"))?,
+            &sep()?,
             &PredefinedMenuItem::services(h, None)?,
             &sep()?,
             &PredefinedMenuItem::hide(h, None)?,

@@ -84,6 +84,8 @@ export const api = {
   },
   pickSettingsExport: () =>
     saveDialog({ title: "Export settings", defaultPath: "MoopsFiles settings.json", filters: [{ name: "MoopsFiles settings", extensions: ["json"] }] }),
+  appVersion: () => invoke<string>("plugin:app|version"),
+  openUrl: (url: string) => invoke<void>("plugin:opener|open_url", { url }),
   autostartGet: () => invoke<boolean>("autostart_get"),
   autostartSet: (on: boolean) => invoke<boolean>("autostart_set", { on }),
   openWithMode: () => invoke<"list" | "picker">("open_with_mode"),

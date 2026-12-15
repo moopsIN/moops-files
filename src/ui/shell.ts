@@ -64,6 +64,8 @@ const frameHtml = (os: Os) =>
     <div class="fwrap"><div class="files grid" id="files" tabindex="0" aria-label="Files"></div></div>
     <footer class="stat"><span id="st"></span><span id="st2"></span></footer>
   </main>
+  <nav class="card setnav" id="setnav" aria-label="Settings" hidden></nav>
+  <main class="card setpage" id="setpage" hidden></main>
   <aside class="info" id="info" aria-label="Details">
     <section class="card" id="selc"></section>
     <section class="card" id="storec"></section>

@@ -404,6 +404,11 @@ export function installMockFs(): void {
         mockSettings = { ...MOCK_DEFAULTS, ...parsed };
         return mockSettings;
       }
+      case "plugin:app|version":
+        return "0.7.0";
+      case "plugin:opener|open_url":
+        log.opened.push((args as { url: string }).url);
+        return null;
       case "autostart_get":
         return autostart;
       case "autostart_set":
