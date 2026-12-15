@@ -328,3 +328,22 @@ pub async fn trash_empty() -> AppResult<()> {
 pub async fn open_terminal(path: String) -> AppResult<String> {
     blocking(move || crate::terminal::open(&PathBuf::from(path))).await
 }
+
+// ---------- Phase 7: Open with… ----------
+
+use crate::openwith::{self, AppChoice};
+
+#[tauri::command]
+pub fn open_with_mode() -> &'static str {
+    openwith::MODE
+}
+
+#[tauri::command]
+pub async fn apps_for(path: String) -> AppResult<Vec<AppChoice>> {
+    blocking(move || openwith::apps_for(&PathBuf::from(path))).await
+}
+
+#[tauri::command]
+pub async fn open_with(path: String, app: String) -> AppResult<()> {
+    blocking(move || openwith::open_with(&PathBuf::from(path), &app)).await
+}

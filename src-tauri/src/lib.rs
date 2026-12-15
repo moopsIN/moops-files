@@ -4,6 +4,7 @@ mod commands;
 mod error;
 mod fs_ops;
 mod menu;
+mod openwith;
 mod ops;
 mod places;
 mod settings;
@@ -56,6 +57,9 @@ pub fn run() {
             commands::trash_purge,
             commands::trash_empty,
             commands::open_terminal,
+            commands::open_with_mode,
+            commands::apps_for,
+            commands::open_with,
         ])
         .manage(commands::Ops::default())
         .manage(watcher::FolderWatcher::default())
