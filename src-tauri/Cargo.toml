@@ -35,6 +35,7 @@ flate2 = "1.1.11"
 lzma-rs = "0.3.0"
 bzip2-rs = "0.1.2"
 sevenz-rust2 = { version = "0.28.0", default-features = false, features = ["util", "ppmd", "bzip2", "deflate"] } # extract only; no encryption
+tauri-plugin-autostart = "2"
 
 
 # Read the optimization guideline for more details: https://tauri.app/concept/size/#cargo-configuration

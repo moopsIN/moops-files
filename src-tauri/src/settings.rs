@@ -315,6 +315,29 @@ pub fn save(dir: &Path, s: Settings) -> AppResult<Settings> {
     Ok(s)
 }
 
+/// Where the settings file lives (for Settings → Advanced).
+pub fn file_path(dir: &Path) -> PathBuf {
+    dir.join(FILE)
+}
+
+/// Settings → Advanced → Export: every setting, as a JSON file the user picked.
+pub fn export_all(s: &Settings, file: &Path) -> AppResult<()> {
+    write_json(file, &s.clone().repaired())
+}
+
+/// Settings → Advanced → Import: read an exported file. Bad values are repaired; anything else is refused.
+pub fn import_all(file: &Path) -> AppResult<Settings> {
+    let not_ours = || AppError::new(ErrorKind::InvalidName, "Not a MoopsFiles settings file");
+    let text = fs::read_to_string(file)?;
+    let v: serde_json::Value = serde_json::from_str(&text).map_err(|_| not_ours())?;
+    // Exports always carry "version"; a theme file or other JSON doesn't.
+    if !v.get("version").is_some_and(|x| x.is_u64()) {
+        return Err(not_ours());
+    }
+    let s: Settings = serde_json::from_value(v).map_err(|_| not_ours())?;
+    Ok(s.repaired())
+}
+
 // ---------- user themes ----------
 
 fn themes_dir(dir: &Path) -> PathBuf {
@@ -429,6 +452,23 @@ mod tests {
         assert_eq!(s.menu_file, ["open", "-", "-"]);
         assert_eq!(s.hidden_places, ["music"]);
         assert!(s.folders_first && s.show_extensions && s.watch_folders && s.show_drives);
+    }
+
+    #[test]
+    fn export_then_import_keeps_everything_and_refuses_other_files() {
+        let d = tempdir().unwrap();
+        let mut s = Settings::default();
+        s.date_format = "iso".into();
+        s.menu_hidden = vec!["file:copy".into()];
+        s.pins = vec!["/a".into()];
+        let f = d.path().join("out.json");
+        export_all(&s, &f).unwrap();
+        assert_eq!(import_all(&f).unwrap(), s);
+        fs::write(&f, r##"{"name":"T","accent":"#123456"}"##).unwrap();
+        assert!(import_all(&f).is_err());
+        fs::write(&f, "not json").unwrap();
+        assert!(import_all(&f).is_err());
+        assert_eq!(file_path(d.path()), d.path().join("settings.json"));
     }
 
     #[test]

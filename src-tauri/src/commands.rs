@@ -236,6 +236,50 @@ pub async fn save_settings(app: AppHandle, settings: Settings) -> AppResult<Sett
     blocking(move || settings::save(&dir, settings)).await
 }
 
+/// Settings → Advanced: the settings file's path.
+#[tauri::command]
+pub fn settings_file(app: AppHandle) -> AppResult<String> {
+    Ok(settings::file_path(&config_dir(&app)?)
+        .to_string_lossy()
+        .into_owned())
+}
+
+#[tauri::command]
+pub async fn export_settings(settings: Settings, path: String) -> AppResult<()> {
+    blocking(move || settings::export_all(&settings, &PathBuf::from(path))).await
+}
+
+/// Read an exported settings file and make it current (saved right away).
+#[tauri::command]
+pub async fn import_settings(app: AppHandle, path: String) -> AppResult<Settings> {
+    let dir = config_dir(&app)?;
+    blocking(move || settings::save(&dir, settings::import_all(&PathBuf::from(path))?)).await
+}
+
+/// Settings → System → Open at login.
+#[tauri::command]
+pub fn autostart_get(app: AppHandle) -> AppResult<bool> {
+    use tauri_plugin_autostart::ManagerExt;
+    app.autolaunch()
+        .is_enabled()
+        .map_err(|e| AppError::new(ErrorKind::Unsupported, e.to_string()))
+}
+
+#[tauri::command]
+pub fn autostart_set(app: AppHandle, on: bool) -> AppResult<bool> {
+    use tauri_plugin_autostart::ManagerExt;
+    let al = app.autolaunch();
+    let r = if on { al.enable() } else { al.disable() };
+    r.map_err(|e| {
+        AppError::new(
+            ErrorKind::Unsupported,
+            format!("Couldn’t change opening at login: {e}"),
+        )
+    })?;
+    al.is_enabled()
+        .map_err(|e| AppError::new(ErrorKind::Unsupported, e.to_string()))
+}
+
 #[tauri::command]
 pub async fn list_themes(app: AppHandle) -> AppResult<Vec<Theme>> {
     let dir = config_dir(&app)?;
@@ -341,8 +385,14 @@ pub async fn trash_empty() -> AppResult<()> {
 // ---------- Phase 7: Open in Terminal ----------
 
 #[tauri::command]
-pub async fn open_terminal(path: String) -> AppResult<String> {
-    blocking(move || crate::terminal::open(&PathBuf::from(path))).await
+pub async fn open_terminal(path: String, preferred: Option<String>) -> AppResult<String> {
+    blocking(move || crate::terminal::open(&PathBuf::from(path), preferred.as_deref())).await
+}
+
+/// Terminals installed here, for Settings → System.
+#[tauri::command]
+pub async fn terminal_choices() -> AppResult<Vec<crate::terminal::TerminalChoice>> {
+    blocking(|| Ok(crate::terminal::installed())).await
 }
 
 // ---------- Phase 7: Open with… ----------

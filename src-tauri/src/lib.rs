@@ -23,6 +23,10 @@ pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_autostart::init(
+            tauri_plugin_autostart::MacosLauncher::LaunchAgent,
+            None,
+        ))
         .invoke_handler(tauri::generate_handler![
             commands::list_dir,
             commands::count_items,
@@ -58,6 +62,12 @@ pub fn run() {
             commands::trash_purge,
             commands::trash_empty,
             commands::open_terminal,
+            commands::terminal_choices,
+            commands::settings_file,
+            commands::export_settings,
+            commands::import_settings,
+            commands::autostart_get,
+            commands::autostart_set,
             commands::open_with_mode,
             commands::apps_for,
             commands::open_with,
