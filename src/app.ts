@@ -328,13 +328,11 @@ export function startApp(frame: Frame, os: Os, toast: Toast, store: SettingsStor
     const row = (k: string, v: string) => `<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`;
     if (inTrash() && sel.length === 1) {
       const e = sel[0];
-      c.innerHTML = `<h2>In the Trash</h2><div class="prev"><span class="ic">${fileIcon(e.kind)}</span></div>
-        <div class="ttl">${esc(e.name)}</div>
+      c.innerHTML = `<h2>In the Trash</h2><div class="ttl">${esc(e.name)}</div>
         <dl>${row("Kind", KINDS[e.kind].label)}${row("Size", e.kind === "dir" ? "—" : formatSize(e.size))}${row("Deleted", formatDate(e.modified))}${row("From", trashOrigin.get(e.path) ?? "—")}</dl>`;
     } else if (sel.length === 1) {
       const e = sel[0];
-      c.innerHTML = `<h2>Selection</h2><div class="prev"><span class="ic">${e.kind === "dir" ? folderIcon("var(--fold)", emblemFor(e)) : fileIcon(e.kind)}</span></div>
-        <div class="ttl">${esc(e.name)}</div>
+      c.innerHTML = `<h2>Selection</h2><div class="ttl">${esc(e.name)}</div>
         <dl>${row("Kind", KINDS[e.kind].label + (e.isSymlink ? " (link)" : "") + (e.readonly ? " · read-only" : ""))}${row("Size", e.kind === "dir" ? "…" : formatSize(e.size))}${row("Modified", formatDate(e.modified))}</dl>`;
       if (e.kind === "dir") {
         api.countItems(e.path).then(
@@ -345,19 +343,15 @@ export function startApp(frame: Frame, os: Os, toast: Toast, store: SettingsStor
     } else if (sel.length > 1) {
       const total = sel.reduce((a, e) => a + e.size, 0);
       const folders = sel.filter((e) => e.kind === "dir").length;
-      c.innerHTML = `<h2>Selection</h2><div class="prev"><div class="stk">${sel.slice(0, 3).map((e, i) => `<span style="--k:${i}">${fileIcon(e.kind)}</span>`).join("")}</div></div>
-        <div class="ttl">${sel.length} items selected</div>
+      c.innerHTML = `<h2>Selection</h2><div class="ttl">${sel.length} items selected</div>
         <dl>${row("Files size", formatSize(total))}${row("Folders", String(folders))}</dl>`;
     } else if (inTrash()) {
-      c.innerHTML = `<h2>Trash</h2><div class="prev"><span class="ic">${binIcon}</span></div>
-        <div class="ttl">Trash</div>
+      c.innerHTML = `<h2>Trash</h2><div class="ttl">Trash</div>
         <dl>${row("Items", String(S.visible.length))}${row("Files size", formatSize(S.visible.reduce((a, e) => a + e.size, 0)))}</dl>`;
     } else {
       const name = crumbs(S.path, S.places?.home ?? "", S.os).at(-1)?.label ?? S.path;
       const files = S.visible.filter((e) => e.kind !== "dir");
-      const placeId = S.places?.places.find((p) => p.path === S.path)?.id;
-      c.innerHTML = `<h2>This folder</h2><div class="prev"><span class="ic">${folderIcon("var(--fold)", placeId ? PLACE_EMBLEMS[placeId] : undefined)}</span></div>
-        <div class="ttl">${esc(name)}</div>
+      c.innerHTML = `<h2>This folder</h2><div class="ttl">${esc(name)}</div>
         <dl>${row("Items", String(S.visible.length))}${row("Files size", formatSize(files.reduce((a, e) => a + e.size, 0)))}${row("Where", S.path)}</dl>`;
     }
   }
