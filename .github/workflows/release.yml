@@ -68,6 +68,15 @@ jobs:
           prerelease: false
           args: ${{ matrix.args }}
 
+      - name: Linux packages are all there (.deb, .rpm, .AppImage)
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          cd src-tauri/target/release/bundle
+          ls -la deb rpm appimage
+          for f in deb/*.deb rpm/*.rpm appimage/*.AppImage; do [ -s "$f" ] || { echo "Missing $f"; exit 1; }; done
+          rpm -qip rpm/*.rpm
+
       # Smoke test: the built app opens its first folder and quits (MOOPS_TIMING=exit).
       - name: Launch check
         shell: bash
