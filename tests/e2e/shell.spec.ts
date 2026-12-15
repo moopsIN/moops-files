@@ -124,3 +124,12 @@ test("reduced motion turns off animations and transitions", async ({ page }) => 
   expect(s.anim).toBe("none");
   expect(s.trans).toBe("0s");
 });
+
+test("toolbar controls in the files bar share one height", async ({ page }) => {
+  // Regression: the native sort select rendered shorter than the buttons next to it.
+  await open(page, 1280);
+  const h = (sel: string) => page.locator(sel).evaluate((e) => Math.round(e.getBoundingClientRect().height));
+  const button = await h("#bk");
+  expect(await h("#sort")).toBe(button);
+  expect(await h("#hid")).toBe(button);
+});
