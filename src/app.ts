@@ -559,12 +559,12 @@ export function startApp(frame: Frame, os: Os, toast: Toast, store: SettingsStor
   const progressCards = new Map<number, ProgressCard>();
   void api.onProgress((p) => progressCards.get(p.id)?.update(p.done, p.total, p.name)).catch(() => {});
 
-  async function runTransfer(paths: string[], dest: string, mode: TransferMode): Promise<string[] | null> {
+  /** Run a long job (copy, move, compress, extract) with a progress card and Cancel. */
+  async function runOp<T>(verb: string, what: string, job: (id: number) => Promise<T>): Promise<T | null> {
     const id = ++opId;
-    const verb = mode === "copy" ? "Copying" : "Moving";
-    progressCards.set(id, showProgress(`${verb} ${label(paths)}`, () => void api.cancelOp(id)));
+    progressCards.set(id, showProgress(`${verb} ${what}`, () => void api.cancelOp(id)));
     try {
-      return await api.transfer(id, paths, dest, mode);
+      return await job(id);
     } catch (e) {
       const err = asAppError(e);
       toast(err.kind === "cancelled" ? `${verb} cancelled` : friendlyError(err));
@@ -573,6 +573,34 @@ export function startApp(frame: Frame, os: Os, toast: Toast, store: SettingsStor
       progressCards.get(id)?.close();
       progressCards.delete(id);
     }
+  }
+  const runTransfer = (paths: string[], dest: string, mode: TransferMode) =>
+    runOp(mode === "copy" ? "Copying" : "Moving", label(paths), (id) => api.transfer(id, paths, dest, mode));
+
+  // ---------- archives (built-in; decided 2026-12-15) ----------
+  const ARCHIVE = /\.(zip|tar|tgz|txz|tbz2?|7z|tar\.(gz|xz|bz2))$/i;
+  const isArchive = (name: string) => ARCHIVE.test(name);
+
+  async function compressSel(format: "zip" | "targz") {
+    const paths = selected();
+    if (!paths.length || S.error || inTrash()) return;
+    const out = await runOp("Compressing", label(paths), (id) => api.compress(id, paths, S.path, format));
+    if (!out) return;
+    await reload([out]);
+    toast(`Created “${baseName(out)}”`);
+  }
+
+  async function extractSel() {
+    const archives = S.visible.filter((e) => S.sel.set.has(e.path) && e.kind !== "dir" && isArchive(e.name));
+    if (!archives.length || inTrash()) return;
+    const made: string[] = [];
+    for (const a of archives) {
+      const out = await runOp("Extracting", `“${a.name}”`, (id) => api.extract(id, a.path));
+      if (out) made.push(out);
+    }
+    if (!made.length) return;
+    await reload(made);
+    toast(made.length === 1 ? `Extracted to “${baseName(made[0])}”` : `Extracted ${made.length} archives`);
   }
 
   /** What to paste: files another app copied win; our own cut/copy decides copy vs move. */
@@ -835,6 +863,8 @@ export function startApp(frame: Frame, os: Os, toast: Toast, store: SettingsStor
       "reveal-folder": () => void api.reveal(S.path).catch(fail),
       terminal: () => void openTerminal(),
       "open-with": () => void openWithMenu(),
+      compress: () => void compressSel(arg === "targz" ? "targz" : "zip"),
+      extract: () => void extractSel(),
       "open-with-app": () => void openWithApp(arg),
       "open-with-other": () => void openWithOther(),
       "new-folder": () => void newItem("dir"),
@@ -918,6 +948,11 @@ export function startApp(frame: Frame, os: Os, toast: Toast, store: SettingsStor
       { id: "copy", label: "Copy", shortcut: sc("copy") },
       { id: "paste", label: "Paste", shortcut: sc("paste") },
       { id: "duplicate", label: "Duplicate", shortcut: sc("duplicate") },
+      // Create zip everywhere; tar.gz too on Linux (decided 2026-12-15).
+      ...(S.os === "linux"
+        ? [{ id: "compress:zip", label: "Compress to .zip" }, { id: "compress:targz", label: "Compress to .tar.gz" }]
+        : [{ id: "compress:zip", label: sel.length > 1 ? `Compress ${sel.length} items` : "Compress" }]),
+      ...(sel.some((x) => x.kind !== "dir" && isArchive(x.name)) ? [{ id: "extract", label: "Extract here" }] : []),
       { id: "rename", label: "Rename", shortcut: sc("rename"), disabled: !one },
       { sep: true },
       {

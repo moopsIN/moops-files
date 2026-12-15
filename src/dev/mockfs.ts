@@ -44,6 +44,7 @@ const TREE: Node = dir({
         "podcast-ep12.mp3": f("audio", 58 * MB, 2),
         "wallpaper.jpg": f("img", 3.2 * MB, 3),
         "Many files": dir(many, 0),
+        "evil.zip": f("zip", 2 * KB, 4),
         "Huge folder": dir(huge, 0),
       }, 0),
       Pictures: dir({ Holidays: dir({ "beach-01.jpg": f("img", 3.6 * MB), "hike.mp4": f("video", 210 * MB) }), "cat.jpg": f("img", 2.8 * MB) }),
@@ -345,6 +346,25 @@ export function installMockFs(): void {
       case "trash_empty":
         trashStore.clear();
         return null;
+      case "compress": {
+        const targets = (args as { targets: string[] }).targets;
+        const d = dirNode(a.dest);
+        const ext = a.format === "targz" ? ".tar.gz" : ".zip";
+        const stem = targets.length === 1 ? nameOf(targets[0]) : "Archive";
+        let n = `${stem}${ext}`;
+        for (let k = 2; d.children![n]; k++) n = `${stem} ${k}${ext}`;
+        d.children![n] = { kind: "zip", size: 1024 * 64, age: 0 };
+        return join(a.dest, n);
+      }
+      case "extract": {
+        if (a.path.endsWith("evil.zip")) throw err("invalidPath", "This archive tries to put files outside its folder, so it wasn’t extracted");
+        const parent = parentOf(a.path);
+        const base = nameOf(a.path).replace(/\.(tar\.(gz|xz|bz2)|tgz|txz|tbz2?|tar|zip|7z)$/i, "") || "Archive";
+        const d = dirNode(parent);
+        const n = freeName(d, base, true, "number");
+        d.children![n] = dir_({ "inside.txt": { kind: "doc", size: 100, age: 0 } });
+        return join(parent, n);
+      }
       case "open_with_mode":
         return new URLSearchParams(location.search).get("os") === "windows" ? "picker" : "list";
       case "apps_for":

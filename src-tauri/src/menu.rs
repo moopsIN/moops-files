@@ -43,6 +43,8 @@ pub fn install(app: &tauri::App) -> tauri::Result<()> {
             &sep()?,
             &item("rename", "Rename", None)?,
             &item("duplicate", "Duplicate", Some("CmdOrCtrl+D"))?,
+            &item("compress:zip", "Compress", None)?,
+            &item("extract", "Extract Here", None)?,
             &item("copy-path", "Copy Path", Some("CmdOrCtrl+Alt+C"))?,
             &sep()?,
             &item("trash", "Move to Trash", Some("CmdOrCtrl+Backspace"))?,
