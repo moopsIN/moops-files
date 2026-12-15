@@ -135,8 +135,8 @@ const trashStore = new Map<string, Node>([
   ["/Users/sample/Documents/old-draft.docx", { kind: "doc", size: 28 * KB, age: 3 }],
   ["/Users/sample/Pictures/blurry.jpg", { kind: "img", size: 1.8 * MB, age: 1 }],
 ]);
-const log: { opened: string[]; revealed: string[]; text: string[]; exported: string[]; saves: number; systemTrash: number; terminal: string[]; openWith: [string, string][] } =
-  { opened: [], revealed: [], text: [], exported: [], saves: 0, systemTrash: 0, terminal: [], openWith: [] };
+const log: { opened: string[]; revealed: string[]; text: string[]; exported: string[]; saves: number; systemTrash: number; terminal: string[]; openWith: [string, string][]; ejected: string[] } =
+  { opened: [], revealed: [], text: [], exported: [], saves: 0, systemTrash: 0, terminal: [], openWith: [], ejected: [] };
 // Settings start as the app defaults; tests can preload them through localStorage "mock:settings".
 const MOCK_DEFAULTS: Settings = {
   version: 1, appearance: "auto", defaultView: "grid", defaultSize: 88, startFolder: "home", customFolder: null, lastFolder: null,
@@ -249,6 +249,7 @@ declare global {
       removeExternal: (path: string) => Promise<void>;
       settings: () => Settings;
       notes: () => Record<string, string>;
+      plugDrive: (d: Drive) => void;
     };
   }
 }
@@ -269,7 +270,7 @@ export function installMockFs(): void {
             { id: "home", label: "Home", path: HOME },
             ...["Desktop", "Documents", "Downloads", "Pictures", "Music"].map((l) => ({ id: l.toLowerCase(), label: l, path: `${HOME}/${l}` })),
           ],
-          drives,
+          drives: drives.map((d) => ({ ...d })),
         } satisfies Places;
       case "list_dir":
         if (slowPaths.has(a.path)) return new Promise((r) => setTimeout(() => r(listDir(a.path)), 900));
@@ -309,6 +310,13 @@ export function installMockFs(): void {
         const targets = (args as { targets: string[] }).targets;
         deleteForever(targets);
         for (const k of [...notes.keys()]) if (targets.some((t) => k === t || k.startsWith(`${t}/`))) notes.delete(k);
+        return null;
+      }
+      case "eject_drive": {
+        const i = drives.findIndex((d) => d.path === a.path);
+        if (i < 0 || !drives[i].removable) throw err("io", "Couldn’t eject that drive. Make sure nothing on it is open, then try again.");
+        drives.splice(i, 1);
+        log.ejected.push(a.path);
         return null;
       }
       case "note_get":
@@ -472,5 +480,6 @@ export function installMockFs(): void {
     },
     settings: () => mockSettings,
     notes: () => Object.fromEntries(notes),
+    plugDrive: (d: Drive) => { drives.push(d); },
   };
 }

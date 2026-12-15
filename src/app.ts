@@ -1,8 +1,10 @@
 // App controller: state, rendering and input for browsing folders.
-import { api, asAppError, friendlyError, type AppError, type Entry, type Places, type Settings, type TransferMode } from "./api";
+import { api, asAppError, friendlyError, type AppError, type Drive, type Entry, type Places, type Settings, type TransferMode } from "./api";
 
 /** The Trash, shown as a virtual location on Windows/Linux. */
 const TRASH = "trash:";
+/** The Computer view (user request 2026-12-15): every mounted drive at once. */
+const COMPUTER = "computer:";
 import {
   clickSelect, crumbs, displayName, emptySelection, orderByIds, filterEntries, formatDate, formatSize, moveSelection,
   parentPath, pruneSelection, selectAll, sortEntries, type Selection, type SortKey,
@@ -13,7 +15,7 @@ import { forgetPaths, getFolderView, movePaths, setFolderView, setTag, TAG_COLOR
 import type { SettingsStore } from "./settings";
 import { closeThemePanel, openThemePanel } from "./ui/themepanel";
 import { mountSettingsPage } from "./ui/settingspage";
-import { BADGES, binIcon, driveIcon, esc, type Emblem, fileIcon, folderIcon, KINDS, UI } from "./ui/icons";
+import { BADGES, binIcon, computerIcon, driveIcon, ejectGlyph, esc, type Emblem, fileIcon, folderIcon, KINDS, UI } from "./ui/icons";
 import { confirmDialog } from "./ui/confirm";
 import { moops } from "./ui/mascot";
 import { closeMenu, isMenuOpen, openMenu, type MenuEntry } from "./ui/contextmenu";
@@ -75,12 +77,21 @@ export function startApp(frame: Frame, os: Os, toast: Toast, store: SettingsStor
   void api.openWithMode().then((m) => { openWithMode = m; }, () => {});
   let menuAt = { x: 0, y: 0 }; // where the last right-click menu opened, for follow-up menus
   const inTrash = () => S.path === TRASH;
+  const inComputer = () => S.path === COMPUTER;
+  /** Views that aren't a real folder: nothing can be created, pasted, renamed or deleted there. */
+  const special = () => inTrash() || inComputer();
+  /** "This PC" on Windows, "Computer" on macOS and Linux (their own names). */
+  const computerName = os === "windows" ? "This PC" : "Computer";
+  const drivesByPath = new Map<string, Drive>(); // Computer view: drive cards by mount path
+  const driveKind = (d: Drive): "usb" | "network" | "main" => (d.removable ? "usb" : d.network ? "network" : "main");
+  const isDriveRoot = (p: string) => !!S.places?.drives.some((d) => d.path === p);
   /** Sizes and dates in the units and style chosen in Settings. */
   const fmtSize = (b: number) => formatSize(b, store.get().sizeUnits);
   const fmtDate = (ms: number) => formatDate(ms, store.get().dateFormat);
 
   /** List a folder, or the Trash (as Entries keyed by trash id). */
   async function listPath(path: string): Promise<Entry[]> {
+    if (path === COMPUTER) return listComputer();
     if (path !== TRASH) return api.listDir(path);
     const items = await api.trashList();
     trashOrigin.clear();
@@ -89,7 +100,18 @@ export function startApp(frame: Frame, os: Os, toast: Toast, store: SettingsStor
       return { name: t.name, path: t.id, kind: t.kind, size: t.size, modified: t.deleted, hidden: false, isSymlink: false, readonly: false };
     });
   }
-  const parentOf = (p: string) => (p === TRASH ? null : parentPath(p, S.os));
+  /** Your folders, then drives (fixed first, removable after), as entries the file view can show and select. */
+  async function listComputer(): Promise<Entry[]> {
+    const p = await api.places();
+    S.places = p;
+    drivesByPath.clear();
+    const asEntry = (name: string, path: string): Entry => ({ name, path, kind: "dir", size: 0, modified: 0, hidden: false, isSymlink: false, readonly: false });
+    const drives = [...p.drives].sort((a, b) => Number(a.removable) - Number(b.removable));
+    drives.forEach((d) => drivesByPath.set(d.path, d));
+    return [...p.places.map((pl) => asEntry(pl.label, pl.path)), ...drives.map((d) => asEntry(d.name, d.path))];
+  }
+  /** Up from a drive's top folder (C:\, /, /Volumes/USB) goes to the Computer view. */
+  const parentOf = (p: string) => (p === TRASH || p === COMPUTER ? null : isDriveRoot(p) ? COMPUTER : parentPath(p, S.os) ?? COMPUTER);
   let tags: Tags = store.get().tags;
   let pins: string[] = store.get().pins;
   /** Update tags/pins in memory and in the settings file. */
@@ -137,7 +159,7 @@ export function startApp(frame: Frame, os: Os, toast: Toast, store: SettingsStor
     files.focus({ preventScroll: true });
     updateStorage();
     loadNote();
-    if (path !== TRASH) {
+    if (path !== TRASH && path !== COMPUTER) {
       if (store.get().watchFolders) void api.watch(path).catch(() => {}); // live updates are a bonus; browsing works without them
       store.update({ lastFolder: path });
     }
@@ -194,13 +216,15 @@ export function startApp(frame: Frame, os: Os, toast: Toast, store: SettingsStor
 
   function open(e: Entry) {
     if (inTrash()) return void toast("Put it back to open it");
+    if (inComputer() && drivesByPath.has(e.path)) return void navigate(e.path);
     if (e.kind === "dir") void navigate(e.path);
     else api.open(e.path).catch((err) => toast(asAppError(err).message));
   }
 
   // ---------- derived + render ----------
   function refresh(enter: boolean) {
-    S.visible = sortEntries(filterEntries(S.entries, { hidden: S.hidden, query: S.q }), S.sort, S.dir, store.get().foldersFirst);
+    const shown = filterEntries(S.entries, { hidden: S.hidden, query: S.q });
+    S.visible = inComputer() ? shown : sortEntries(shown, S.sort, S.dir, store.get().foldersFirst);
     byPath.clear();
     S.visible.forEach((e) => byPath.set(e.path, e));
     S.sel = pruneSelection(S.sel, S.visible.map((e) => e.path));
@@ -225,7 +249,7 @@ export function startApp(frame: Frame, os: Os, toast: Toast, store: SettingsStor
     $("#trash").hidden = st.hiddenPlaces.includes("trash");
     $("#grp-drives").hidden = !st.showDrives;
     $("#trash").innerHTML = `<button data-trash class="${inTrash() ? "on" : ""}" title="Trash">${binIcon}<span>Trash</span></button>`;
-    $("#drives").innerHTML = p.drives.map((d) =>
+    $("#drives").innerHTML = `<button data-go="${COMPUTER}" class="${inComputer() ? "on" : ""}" title="${computerName}">${computerIcon}<span>${computerName}</span></button>` + p.drives.map((d) =>
       `<button data-go="${esc(d.path)}" class="${S.path === d.path ? "on" : ""}" title="${esc(d.path)}">${driveIcon(d.removable ? "usb" : d.network ? "network" : "main")}<span>${esc(d.name)}</span><em>${esc(fmtSize(d.available))}</em></button>`,
     ).join("");
     $("#side .grp:not(.closed) .nav button.on")?.scrollIntoView({ block: "nearest" });
@@ -253,13 +277,15 @@ export function startApp(frame: Frame, os: Os, toast: Toast, store: SettingsStor
 
   function renderBar() {
     const home = S.places?.home ?? "";
-    $("#crumbs").innerHTML = (inTrash() ? [{ label: "Trash", path: TRASH }] : crumbs(S.path, home, S.os))
+    $("#crumbs").innerHTML = (inTrash() ? [{ label: "Trash", path: TRASH }] : inComputer() ? [{ label: computerName, path: COMPUTER }] : crumbs(S.path, home, S.os))
       .map((c) => `<button class="crumb" data-go="${esc(c.path)}">${esc(c.label)}</button>`)
       .join('<span aria-hidden="true">/</span>');
     $<HTMLButtonElement>("#bk").disabled = !S.back.length;
     $<HTMLButtonElement>("#fw").disabled = !S.fwd.length;
     $<HTMLButtonElement>("#up").disabled = !parentOf(S.path);
-    $<HTMLButtonElement>("#newdir").disabled = inTrash();
+    $<HTMLButtonElement>("#newdir").disabled = special();
+    $<HTMLSelectElement>("#sort").disabled = inComputer();
+    $<HTMLButtonElement>("#hid").disabled = inComputer();
     $<HTMLSelectElement>("#sort").value = S.sort;
     $("#hid").setAttribute("aria-pressed", String(S.hidden));
     root.querySelectorAll<HTMLElement>("[data-view]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.view === S.view)));
@@ -302,6 +328,12 @@ export function startApp(frame: Frame, os: Os, toast: Toast, store: SettingsStor
     if (enter && !big) setTimeout(() => token === renderToken && files.classList.remove("enter"), 900);
     if (enter) files.scrollTop = 0;
 
+    if (inComputer() && !S.error) {
+      files.className = `files computer${S.view === "grid" ? "" : " rows"}${enter ? " enter" : ""}`;
+      files.innerHTML = list.length ? computerHtml(list) : emptyHtml(`Nothing matches “${esc(S.q)}”`, "Try another word.");
+      renderStatus();
+      return;
+    }
     if (S.error) {
       files.innerHTML = emptyHtml("Can’t open this folder", friendlyError(S.error));
       files.querySelector(".empty")!.insertAdjacentHTML("beforeend", `<button class="btn" data-go="${esc(S.places?.home ?? "/")}">Go to Home</button>`);
@@ -330,6 +362,53 @@ export function startApp(frame: Frame, os: Os, toast: Toast, store: SettingsStor
     renderStatus();
   }
 
+  /** Computer view: a row of your folders, then a bento card per drive (rows with bars in List view). */
+  function computerHtml(list: Entry[]): string {
+    const folders = list.filter((e) => !drivesByPath.has(e.path));
+    const drives = list.filter((e) => drivesByPath.has(e.path));
+    const card = (e: Entry, i: number) => {
+      const d = drivesByPath.get(e.path)!;
+      const used = d.total - d.available;
+      const pct = d.total ? Math.round((used / d.total) * 100) : 0;
+      const kind = driveKind(d);
+      const sub = d.path === "/" ? "" : d.path;
+      return `<div class="it pcd k-${kind}${S.sel.set.has(e.path) ? " sel" : ""}" data-p="${esc(e.path)}" style="--i:${Math.min(i, 30)}">
+        <span class="pci">${driveIcon(kind)}</span>
+        <span class="pct"><span class="nm">${esc(d.name)}</span>${sub ? `<span class="pcp">${esc(sub)}</span>` : ""}</span>
+        ${d.removable ? `<button type="button" class="pce" data-eject="${esc(d.path)}" aria-label="Eject ${esc(d.name)}" title="Eject">${ejectGlyph}</button>` : ""}
+        <span class="meter" role="meter" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100" aria-label="${esc(d.name)} used space"><i style="width:${pct}%;background:${pct > 90 ? "var(--acc)" : "var(--p5)"}"></i></span>
+        <span class="pcf"><b>${esc(fmtSize(d.available))} free</b> of ${esc(fmtSize(d.total))}</span>
+      </div>`;
+    };
+    const fixed = drives.filter((e) => !drivesByPath.get(e.path)!.removable);
+    const removable = drives.filter((e) => drivesByPath.get(e.path)!.removable);
+    const section = (title: string, body: string, cls: string) => `<section class="pcsec ${cls}" aria-label="${title}"><h3>${title}</h3>${body}</section>`;
+    let i = 0;
+    return (folders.length ? section("Your folders", `<div class="pcfold">${folders.map((e) => itemHtml(e, i++)).join("")}</div>`, "s-folders") : "")
+      + (fixed.length ? section("Drives", `<div class="pcgrid">${fixed.map((e) => card(e, i++)).join("")}</div>`, "s-drives") : "")
+      + (removable.length ? section("Removable drives", `<div class="pcgrid">${removable.map((e) => card(e, i++)).join("")}</div>`, "s-removable") : "");
+  }
+
+  async function ejectDrive(path: string) {
+    const d = drivesByPath.get(path);
+    if (!d?.removable) return;
+    try {
+      await api.ejectDrive(path);
+      toast(`Ejected ${d.name}. It’s safe to unplug.`);
+      moops("open");
+    } catch (err) {
+      fail(err);
+    }
+    if (inComputer()) await reload(); else if (S.path.startsWith(path)) await navigate(COMPUTER);
+  }
+
+  // Plugged-in or unplugged drives show up while the Computer view is open.
+  setInterval(async () => {
+    if (!inComputer() || document.hidden) return;
+    const p = await api.places().catch(() => null);
+    if (p && JSON.stringify(p.drives.map((d) => [d.path, d.available])) !== JSON.stringify(S.places?.drives.map((d) => [d.path, d.available]))) await reload();
+  }, 4000);
+
   const emptyHtml = (title: string, sub: string) =>
     `<div class="empty"><span class="ic">${folderIcon()}</span><b>${title}</b><span class="mut">${esc(sub)}</span></div>`;
 
@@ -337,7 +416,7 @@ export function startApp(frame: Frame, os: Os, toast: Toast, store: SettingsStor
     const hiddenCount = S.hidden ? 0 : S.entries.filter((e) => e.hidden).length;
     const n = S.visible.length;
     $("#st").textContent =
-      `${n} ${n === 1 ? "item" : "items"}${inTrash() ? " in Trash" : ""}` +
+      (inComputer() ? `${drivesByPath.size} ${drivesByPath.size === 1 ? "drive" : "drives"}` : `${n} ${n === 1 ? "item" : "items"}${inTrash() ? " in Trash" : ""}`) +
       (S.sel.set.size ? ` · ${S.sel.set.size} selected` : "") +
       (hiddenCount ? ` · ${hiddenCount} hidden` : "");
     $("#st2").textContent = S.q
@@ -358,6 +437,21 @@ export function startApp(frame: Frame, os: Os, toast: Toast, store: SettingsStor
     const token = ++infoToken;
     const sel = [...S.sel.set].map((p) => byPath.get(p)).filter((e): e is Entry => !!e);
     const row = (k: string, v: string) => `<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`;
+    if (inComputer() && !(sel.length === 1 && !drivesByPath.has(sel[0].path))) {
+      const d = sel.length === 1 ? drivesByPath.get(sel[0].path) : undefined;
+      if (d) {
+        c.innerHTML = `<h2>Drive</h2><div class="ttl">${esc(d.name)}</div>
+          <dl>${row("Kind", d.removable ? "Removable drive" : d.network ? "Network drive" : "Local drive")}${row("Free", fmtSize(d.available))}${row("Size", fmtSize(d.total))}${row("Where", d.path)}</dl>`;
+        foldable(c, d.name);
+      } else {
+        const all = [...drivesByPath.values()];
+        c.innerHTML = `<h2>Overview</h2><div class="ttl">${computerName}</div>
+          <dl>${row("Drives", String(all.length))}${row("Free", fmtSize(all.reduce((a, d) => a + d.available, 0)))}${row("Size", fmtSize(all.reduce((a, d) => a + d.total, 0)))}</dl>`;
+        foldable(c, `${all.length} ${all.length === 1 ? "drive" : "drives"}`);
+      }
+      void updateStorage();
+      return;
+    }
     if (inTrash() && sel.length === 1) {
       const e = sel[0];
       c.innerHTML = `<h2>In the Trash</h2><div class="ttl">${esc(e.name)}</div>
@@ -424,8 +518,14 @@ export function startApp(frame: Frame, os: Os, toast: Toast, store: SettingsStor
 
   async function updateStorage() {
     if (inTrash()) return; // keep showing the last drive
-    const d = await api.storage(S.path).catch(() => null);
     const c = $("#storec");
+    let target = S.path;
+    if (inComputer()) {
+      const one = S.sel.set.size === 1 ? [...S.sel.set][0] : "";
+      if (!drivesByPath.has(one)) { storagePath = ""; return renderAllDrives(c); }
+      target = one;
+    }
+    const d = await api.storage(target).catch(() => null);
     if (!d) { c.innerHTML = `<h2>Storage</h2><p class="mut">No drive information.</p>`; storagePath = ""; foldable(c, "—"); return; }
     if (d.path === storagePath) return;
     storagePath = d.path;
@@ -436,6 +536,22 @@ export function startApp(frame: Frame, os: Os, toast: Toast, store: SettingsStor
       <div class="urow"><div class="meter" role="meter" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100" aria-label="Used space"><i style="width:${pct}%;background:${pct > 90 ? "var(--acc)" : "var(--p5)"}"></i></div>
       <p class="note">${pct}% full</p></div>`;
     foldable(c, `${fmtSize(d.available)} free`); // folded: this line plus the usage bar
+  }
+
+  /** Computer view, nothing selected: every drive at a glance; a row opens that drive. */
+  function renderAllDrives(c: HTMLElement) {
+    const all = [...drivesByPath.values()];
+    const total = all.reduce((a, d) => a + d.total, 0), free = all.reduce((a, d) => a + d.available, 0);
+    const pct = total ? Math.round(((total - free) / total) * 100) : 0;
+    const bar = (p: number, label: string) => `<span class="meter" role="meter" aria-valuenow="${p}" aria-valuemin="0" aria-valuemax="100" aria-label="${esc(label)}"><i style="width:${p}%;background:${p > 90 ? "var(--acc)" : "var(--p5)"}"></i></span>`;
+    c.innerHTML = `<h2>Storage <span class="pill">${all.length} ${all.length === 1 ? "drive" : "drives"}</span></h2>
+      <div class="big">${esc(fmtSize(free))}<small>free of ${esc(fmtSize(total))} on all drives</small></div>
+      <div class="urow">${bar(pct, "Used space on all drives")}<p class="note">${pct}% full</p></div>
+      <ul class="dlist">${all.map((d) => {
+        const p = d.total ? Math.round(((d.total - d.available) / d.total) * 100) : 0;
+        return `<li><button type="button" data-go="${esc(d.path)}" title="Open ${esc(d.name)}"><span class="dn">${esc(d.name)}</span><span class="df">${esc(fmtSize(d.available))} free</span>${bar(p, `${d.name} used space`)}</button></li>`;
+      }).join("")}</ul>`;
+    foldable(c, `${fmtSize(free)} free`);
   }
 
   // ---------- view + size ----------
@@ -501,6 +617,8 @@ export function startApp(frame: Frame, os: Os, toast: Toast, store: SettingsStor
   $("#crumbs").addEventListener("click", (e) => { if (e.target === e.currentTarget) editPath(); });
 
   files.addEventListener("click", (e) => {
+    const ej = (e.target as Element).closest<HTMLElement>("[data-eject]");
+    if (ej) { e.stopPropagation(); return void ejectDrive(ej.dataset.eject!); }
     const el = (e.target as Element).closest<HTMLElement>(".it");
     if (!el) {
       if (!(e.target as Element).closest(".lh")) { S.sel = emptySelection(); syncSelection(); }
@@ -514,7 +632,7 @@ export function startApp(frame: Frame, os: Os, toast: Toast, store: SettingsStor
     if (plain && entry && store.get().openOn === "single") open(entry);
   });
   files.addEventListener("dblclick", (e) => {
-    if (store.get().openOn === "single") return;
+    if (store.get().openOn === "single" || (e.target as Element).closest("[data-eject]")) return;
     const el = (e.target as Element).closest<HTMLElement>(".it");
     const entry = el && byPath.get(el.dataset.p!);
     if (entry) open(entry);
@@ -632,7 +750,7 @@ export function startApp(frame: Frame, os: Os, toast: Toast, store: SettingsStor
   const fail = (e: unknown) => { toast(friendlyError(asAppError(e))); moops("error"); };
 
   function setClip(mode: ClipMode) {
-    if (inTrash()) return;
+    if (special()) return;
     const paths = selected();
     if (!paths.length) return;
     clip = { mode, paths };
@@ -678,7 +796,7 @@ export function startApp(frame: Frame, os: Os, toast: Toast, store: SettingsStor
 
   async function compressSel(format: "zip" | "targz") {
     const paths = selected();
-    if (!paths.length || S.error || inTrash()) return;
+    if (!paths.length || S.error || special()) return;
     const out = await runOp("Compressing", label(paths), (id) => api.compress(id, paths, S.path, format));
     if (!out) return;
     await reload([out]);
@@ -689,7 +807,7 @@ export function startApp(frame: Frame, os: Os, toast: Toast, store: SettingsStor
 
   async function extractSel() {
     const archives = S.visible.filter((e) => S.sel.set.has(e.path) && e.kind !== "dir" && isArchive(e.name));
-    if (!archives.length || inTrash()) return;
+    if (!archives.length || special()) return;
     const made: string[] = [];
     for (const a of archives) {
       const out = await runOp("Extracting", `“${a.name}”`, (id) => api.extract(id, a.path));
@@ -711,7 +829,7 @@ export function startApp(frame: Frame, os: Os, toast: Toast, store: SettingsStor
   }
 
   async function paste() {
-    if (S.error || inTrash()) return;
+    if (S.error || special()) return;
     const src = await clipboardSource();
     if (!src) return void toast("Nothing to paste");
     const { mode, paths } = src;
@@ -756,7 +874,7 @@ export function startApp(frame: Frame, os: Os, toast: Toast, store: SettingsStor
   }
 
   async function duplicate() {
-    if (inTrash()) return;
+    if (special()) return;
     const paths = selected();
     if (!paths.length) return;
     const out = await runTransfer(paths, S.path, "copy");
@@ -768,7 +886,7 @@ export function startApp(frame: Frame, os: Os, toast: Toast, store: SettingsStor
   }
 
   async function newItem(kind: "dir" | "doc") {
-    if (inTrash()) return;
+    if (special()) return;
     if (S.error) return;
     try {
       const p = kind === "dir" ? await api.createDir(S.path, "untitled folder") : await api.createFile(S.path, "untitled.txt");
@@ -784,7 +902,7 @@ export function startApp(frame: Frame, os: Os, toast: Toast, store: SettingsStor
   }
 
   function startRename() {
-    if (inTrash()) return;
+    if (special()) return;
     const path = S.sel.anchor && S.sel.set.size === 1 ? S.sel.anchor : null;
     const entry = path ? byPath.get(path) : null;
     const nm = path ? files.querySelector<HTMLElement>(`.it[data-p="${CSS.escape(path)}"] .nm`) : null;
@@ -833,6 +951,7 @@ export function startApp(frame: Frame, os: Os, toast: Toast, store: SettingsStor
   }
 
   async function trashSel() {
+    if (inComputer()) return;
     if (inTrash()) return purgeSel(); // already in the Trash: delete forever
     const paths = selected();
     if (!paths.length) return;
@@ -858,6 +977,7 @@ export function startApp(frame: Frame, os: Os, toast: Toast, store: SettingsStor
   }
 
   async function deleteForever() {
+    if (inComputer()) return;
     if (inTrash()) return purgeSel();
     const paths = selected();
     if (!paths.length) return;
@@ -912,7 +1032,8 @@ export function startApp(frame: Frame, os: Os, toast: Toast, store: SettingsStor
   /** Terminal at the selected folder (or the selected file's folder), else the open folder. */
   async function openTerminal() {
     if (inTrash()) return;
-    const target = selected()[0] ?? S.path;
+    const target = selected()[0] ?? (inComputer() ? "" : S.path);
+    if (!target) return void toast("Pick a drive or folder first");
     await api.openTerminal(target, store.get().terminal).then((app) => toast(`Opened ${app === "open" ? "Terminal" : app.replace(/\.exe$/, "")} here`), fail);
   }
 
@@ -976,7 +1097,7 @@ export function startApp(frame: Frame, os: Os, toast: Toast, store: SettingsStor
   }
   /** Show the note for the folder now on screen. */
   function loadNote() {
-    const path = inTrash() ? "" : S.path;
+    const path = special() ? "" : S.path;
     if (path === notePath) return;
     void flushNote();
     notePath = path;
@@ -987,7 +1108,7 @@ export function startApp(frame: Frame, os: Os, toast: Toast, store: SettingsStor
     const where = path ? (path === S.places?.home ? "Home" : baseName(path) || path) : "";
     noteWhere.textContent = where;
     noteBox.disabled = true;
-    noteBox.placeholder = path ? "Jot something about this folder…" : "Notes aren’t kept for the Trash.";
+    noteBox.placeholder = path ? "Jot something about this folder…" : inComputer() ? "Open a folder to keep notes for it." : "Notes aren’t kept for the Trash.";
     noteBox.setAttribute("aria-label", path ? `Notes for ${where}` : "Notes");
     if (!path) return;
     api.noteGet(path).then(
@@ -1099,6 +1220,7 @@ export function startApp(frame: Frame, os: Os, toast: Toast, store: SettingsStor
       "put-back": () => void putBack(),
       purge: () => void purgeSel(),
       "empty-trash": () => void emptyTrash(),
+      eject: () => { const p = selected()[0]; if (p) void ejectDrive(p); },
       open: () => { const s = byPath.get(S.sel.anchor ?? ""); if (s) open(s); },
       reveal: () => void revealSel(), // ⌘⇧R / Ctrl+Shift+R; no longer in the menus (user request 2026-12-15)
       terminal: () => void openTerminal(),
@@ -1163,6 +1285,16 @@ export function startApp(frame: Frame, os: Os, toast: Toast, store: SettingsStor
   document.addEventListener("paste", (e) => { if (notTyping(e)) { e.preventDefault(); void paste(); } });
 
   const sc = (id: string) => labelFor(id, S.os);
+  function computerItemMenu(): MenuEntry[] {
+    const path = selected()[0] ?? "";
+    const d = drivesByPath.get(path);
+    return [
+      { id: "open", label: "Open", shortcut: sc("open") },
+      { id: "terminal", label: "Open in Terminal", shortcut: sc("terminal") },
+      { id: "copy-path", label: "Copy path", shortcut: sc("copy-path") },
+      ...(d?.removable ? [{ sep: true } as const, { id: "eject", label: `Eject “${d.name}”` }] : []),
+    ];
+  }
   function trashItemMenu(): MenuEntry[] {
     return [
       { id: "put-back", label: "Put back" },
@@ -1180,6 +1312,7 @@ export function startApp(frame: Frame, os: Os, toast: Toast, store: SettingsStor
 
   function fileMenu(): MenuEntry[] {
     if (inTrash()) return trashItemMenu();
+    if (inComputer()) return computerItemMenu();
     const sel = S.visible.filter((x) => S.sel.set.has(x.path));
     const one = sel.length === 1;
     const folder = one && sel[0].kind === "dir";
@@ -1216,6 +1349,7 @@ export function startApp(frame: Frame, os: Os, toast: Toast, store: SettingsStor
   }
   function folderMenu(): MenuEntry[] {
     if (inTrash()) return trashMenu();
+    if (inComputer()) return [{ id: "refresh", label: "Refresh", shortcut: sc("refresh") }];
     const items = new Map<string, MenuEntry[]>([
       ["new-folder", [{ id: "new-folder", label: "New folder", shortcut: sc("new-folder"), disabled: !!S.error }]],
       ["new-file", [{ id: "new-file", label: "New file", shortcut: sc("new-file"), disabled: !!S.error }]],

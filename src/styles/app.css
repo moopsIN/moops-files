@@ -481,6 +481,64 @@ dt { color: var(--mute); } dd { font-weight: 600; text-align: right; overflow-wr
 @keyframes toast { from { opacity: 0; transform: translateY(30px) scale(0.8); } }
 @keyframes out { to { opacity: 0; transform: translateY(16px) scale(0.9); } }
 
+/* ---------- Computer view ("This PC" / "Computer"): folders row + bento drive cards ---------- */
+.files.computer { display: flex; flex-direction: column; gap: 22px; padding: 16px 18px 22px; }
+.pcsec h3 { font-size: 13px; font-weight: 700; color: var(--mute); margin: 0 0 10px 2px; }
+.pcfold { --sz: 56px; display: grid; grid-template-columns: repeat(auto-fill, minmax(108px, 1fr)); gap: 6px; }
+.pcfold .it .k, .pcfold .it .sz, .pcfold .it .dt { display: none; }
+.pcfold .nm { font-size: 13px; }
+.pcgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 14px; }
+.it.pcd {
+  --pcmix: 45%; /* how much pastel tints the card (less in dark mode, for contrast) */
+  --card: color-mix(in srgb, var(--p2) var(--pcmix), var(--paper));
+  display: grid; grid-template-columns: 56px minmax(0, 1fr) auto; grid-template-areas: "ic t e" "m m m" "f f f";
+  align-items: center; gap: 10px 12px; padding: 14px 16px 12px;
+  border: var(--bw) solid var(--line); border-radius: var(--r); background: var(--card); color: var(--ink);
+  box-shadow: var(--ds) var(--ds) 0 var(--sh);
+}
+.it.pcd.k-usb { --card: color-mix(in srgb, var(--p4) var(--pcmix), var(--paper)); }
+.it.pcd.k-network { --card: color-mix(in srgb, var(--p3) var(--pcmix), var(--paper)); }
+:root[data-theme="dark"] .it.pcd { --pcmix: 16%; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .it.pcd { --pcmix: 16%; } }
+.it.pcd:hover { background: var(--card); transform: translate(-1px, -1px); box-shadow: calc(var(--ds) + 1px) calc(var(--ds) + 1px) 0 var(--sh); }
+.it.pcd.sel { background: var(--card); color: var(--ink); outline: var(--bw) solid var(--line); outline-offset: 3px; box-shadow: calc(var(--ds) + 1px) calc(var(--ds) + 1px) 0 var(--acc); }
+.pci { grid-area: ic; display: block; width: 56px; height: 46px; transition: transform 0.22s var(--spring); }
+.pci svg { width: 100%; height: 100%; display: block; overflow: visible; }
+.it.pcd:hover .pci { transform: translateY(-2px) rotate(-3deg); }
+.pct { grid-area: t; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.pct .nm { display: block; padding: 0; text-align: left; font-size: 16px; font-weight: 800; line-height: 1.2; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; -webkit-line-clamp: unset; }
+.pcp { font-size: 12.5px; color: var(--mute); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.it.pcd .meter { grid-area: m; height: 14px; }
+.pcf { grid-area: f; font-size: 13px; color: var(--mute); }
+.pcf b { color: var(--ink); font-weight: 800; }
+.pce {
+  grid-area: e; align-self: start; width: 32px; height: 32px; display: grid; place-items: center; padding: 0;
+  border: 1.5px solid var(--line); border-radius: 9px; background: var(--field); color: var(--ink); cursor: pointer;
+  box-shadow: 1.5px 1.5px 0 var(--sh); transition: transform 0.15s var(--spring), box-shadow 0.15s;
+}
+.pce:hover { transform: translate(-1px, -1px); box-shadow: 2.5px 2.5px 0 var(--sh); }
+.pce:active { transform: translate(1px, 1px); box-shadow: 0 0 0 var(--sh); }
+.pce svg { width: 16px; height: 16px; }
+/* List / Compact view: one row per drive with the bar inline */
+.computer.rows .pcgrid { grid-template-columns: 1fr; gap: 8px; }
+.computer.rows .it.pcd { grid-template-columns: 40px minmax(120px, 1fr) minmax(120px, 1.6fr) 170px 28px; grid-template-areas: "ic t m f e"; padding: 8px 12px; gap: 14px; }
+.computer.rows .pci { width: 40px; height: 33px; }
+.computer.rows .it.pcd .meter { height: 10px; }
+.computer.rows .pcf { white-space: nowrap; }
+.computer.rows .pce { align-self: center; width: 28px; height: 28px; }
+/* Storage card in the Computer view: a row per drive */
+.dlist { list-style: none; margin: 12px 0 0; padding: 0; display: flex; flex-direction: column; gap: 2px; border-top: 1px solid var(--hair); padding-top: 8px; }
+.dlist button {
+  width: 100%; display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "n f" "b b"; gap: 4px 8px;
+  padding: 6px 8px; border: 0; border-radius: 9px; background: none; text-align: left; cursor: pointer; transition: background 0.12s;
+}
+.dlist button:hover { background: var(--tint); }
+.dlist .dn { grid-area: n; font-size: 13px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dlist .df { grid-area: f; font-size: 12.5px; color: var(--mute); white-space: nowrap; }
+.dlist .meter { grid-area: b; height: 7px; border-width: 1.5px; }
+#storec.folded > .dlist { display: none; }
+@media (max-height: 800px) { #storec .dlist { margin-top: 8px; } }
+
 /* ---------- full Settings page (inside the main window) ---------- */
 .setnav[hidden], .setpage[hidden] { display: none !important; }
 .app.in-settings { --side: 240px; grid-template-columns: var(--side) minmax(0, 1fr); grid-template-areas: "top top" "side main"; }

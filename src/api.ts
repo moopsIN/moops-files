@@ -84,6 +84,7 @@ export const api = {
   },
   pickSettingsExport: () =>
     saveDialog({ title: "Export settings", defaultPath: "MoopsFiles settings.json", filters: [{ name: "MoopsFiles settings", extensions: ["json"] }] }),
+  ejectDrive: (path: string) => invoke<void>("eject_drive", { path }),
   /** Folder notes (SQLite, up to 300 characters each). */
   noteGet: (path: string) => invoke<string>("note_get", { path }),
   noteSet: (path: string, text: string) => invoke<void>("note_set", { path, text }),

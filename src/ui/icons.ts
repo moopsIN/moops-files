@@ -181,6 +181,12 @@ export function driveIcon(kind: DriveKind = "main"): string {
   return `<svg viewBox="0 0 64 52" aria-hidden="true"><rect x="4" y="12" width="56" height="30" rx="6" fill="var(--p4)" stroke="${K}" stroke-width="2.8"/><path d="M4 30h56" stroke="${K}" stroke-width="2.6"/><circle cx="50" cy="36" r="2.8" fill="${K}"/>${net}</svg>`;
 }
 
+/** Computer view ("This PC" / "Computer"): a little monitor on a stand. */
+export const computerIcon = `<svg viewBox="0 0 64 52" aria-hidden="true"><rect x="6" y="5" width="52" height="34" rx="5" fill="var(--p3)" stroke="${K}" stroke-width="2.8"/><path d="M6 31h52" stroke="${K}" stroke-width="2.4"/><path d="M26 39l-3 8h18l-3-8" fill="#fff" stroke="${K}" stroke-width="2.6" stroke-linejoin="round"/><path d="M19 47h26" stroke="${K}" stroke-width="2.8" stroke-linecap="round"/></svg>`;
+
+/** Eject (removable drives). */
+export const ejectGlyph = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5l7 8H5z" fill="currentColor"/><path d="M5 18h14"/></svg>`;
+
 export const binIcon = `<svg viewBox="0 0 64 52" aria-hidden="true"><path d="M14 14h36l-4 34H18z" style="fill:var(--p2)" stroke="${K}" stroke-width="4" stroke-linejoin="round"/><path d="M9 14h46M25 14V7h14v7M27 22v18M37 22v18" fill="none" stroke="${K}" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 
 /** v1 status badges (decided 2026-12-15): link and locked. */
