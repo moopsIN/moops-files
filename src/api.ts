@@ -5,7 +5,7 @@ import { open as openDialog, save as saveDialog } from "@tauri-apps/plugin-dialo
 
 export type Kind =
   | "dir" | "img" | "doc" | "pdf" | "code" | "script" | "zip" | "audio" | "video" | "sheet" | "disk"
-  | "slides" | "font" | "model" | "ebook" | "app" | "database" | "key" | "calendar" | "contact" | "email" | "web"
+  | "slides" | "font" | "model" | "ebook" | "app" | "database" | "key" | "calendar" | "contact" | "email" | "web" | "url"
   | "other";
 
 export interface Entry {

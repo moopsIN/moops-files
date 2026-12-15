@@ -33,6 +33,8 @@ pub enum Kind {
     Contact,
     Email,
     Web,
+    /// Web links / shortcuts (.webloc, .url): globe icon.
+    Url,
     Other,
 }
 
@@ -69,7 +71,8 @@ pub fn kind_for(name: &str, is_dir: bool) -> Kind {
         "ics" => Kind::Calendar,
         "vcf" => Kind::Contact,
         "eml" | "msg" | "mbox" => Kind::Email,
-        "html" | "htm" | "webloc" | "url" => Kind::Web,
+        "html" | "htm" | "xhtml" => Kind::Web,
+        "webloc" | "url" => Kind::Url,
         _ => Kind::Other,
     }
 }
@@ -238,6 +241,7 @@ mod tests {
         assert_eq!(kind_for("sam.vcf", false), Kind::Contact);
         assert_eq!(kind_for("invoice.eml", false), Kind::Email);
         assert_eq!(kind_for("index.html", false), Kind::Web);
+        assert_eq!(kind_for("Docs.webloc", false), Kind::Url);
     }
 
     #[test]
