@@ -89,3 +89,13 @@ test("a short window with folded info cards has no violations", async ({ page })
   await expect(page.locator("#storec .ctog")).toBeVisible();
   expect(await scan(page)).toEqual([]);
 });
+
+for (const scheme of ["light", "dark"] as const) {
+  test(`the Computer view has no violations (${scheme})`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme: scheme });
+    await page.locator("#drives button").first().click();
+    await expect(page.locator("#files .pcd").first()).toBeVisible();
+    await page.locator("#files .pcd").last().click();
+    expect(await scan(page)).toEqual([]);
+  });
+}
