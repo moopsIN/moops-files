@@ -14,6 +14,15 @@ export const PRESETS: Theme[] = [
 ];
 export const DEFAULT_THEME = PRESETS[0];
 
+/** Folder colours (curated, decided 2026-12-15): any colour could clash with the black outline,
+ *  so folders pick from these. Includes every preset's folder colour. */
+export const FOLDER_COLOURS: { name: string; hex: string }[] = [
+  { name: "Sunflower", hex: "#ffd166" }, { name: "Peach", hex: "#ffb88a" }, { name: "Coral", hex: "#ff9f9f" },
+  { name: "Rose", hex: "#ffadd2" }, { name: "Lilac", hex: "#c9b3ff" }, { name: "Sky", hex: "#9ecbff" },
+  { name: "Mint", hex: "#8ee3c8" }, { name: "Lime", hex: "#c5e88a" }, { name: "Lemon", hex: "#ffd23f" },
+  { name: "Stone", hex: "#ddd6cc" },
+];
+
 /** Put a theme and appearance on the page as CSS variables (see tokens.css). */
 export function applyTheme(t: Theme, appearance: Appearance, root: HTMLElement = document.documentElement): void {
   const s = root.style;

@@ -17,9 +17,9 @@ test.beforeEach(async ({ page }) => {
 
 test("presets recolour the app and are saved", async ({ page }) => {
   await openPanel(page);
-  await panel(page).getByRole("button", { name: "Mint" }).click();
+  await panel(page).getByRole("button", { name: "Mint", exact: true }).click();
   expect(await cssVar(page, "--acc")).toBe("#2ec4a6");
-  await expect(panel(page).getByRole("button", { name: "Mint" })).toHaveAttribute("aria-pressed", "true");
+  await expect(panel(page).getByRole("button", { name: "Mint", exact: true })).toHaveAttribute("aria-pressed", "true");
   await expect.poll(() => page.evaluate(() => window.__mockfs!.settings().theme.name)).toBe("Mint");
 });
 
@@ -113,4 +113,16 @@ test("tags and pins are kept in the settings file", async ({ page }) => {
   await page.locator('#files .it[data-p$="/Projects"]').click({ button: "right" });
   await page.getByRole("menu").getByRole("menuitem", { name: "Pin to sidebar" }).click();
   await expect.poll(() => page.evaluate(() => window.__mockfs!.settings().pins)).toEqual(["/Users/sample/Projects"]);
+});
+
+test("folder colour comes from curated swatches, not a free picker", async ({ page }) => {
+  await openPanel(page);
+  await expect(panel(page).locator('[data-color="folder"]')).toHaveCount(0);
+  const swatches = panel(page).getByRole("group", { name: "Folder colour" }).getByRole("button");
+  await expect(swatches).toHaveCount(10);
+  await expect(panel(page).getByRole("button", { name: "Sunflower folders" })).toHaveAttribute("aria-pressed", "true");
+  await panel(page).getByRole("button", { name: "Lilac folders" }).click();
+  expect(await cssVar(page, "--fold")).toBe("#c9b3ff");
+  await expect(panel(page).getByRole("button", { name: "Lilac folders" })).toHaveAttribute("aria-pressed", "true");
+  await expect.poll(() => page.evaluate(() => window.__mockfs!.settings().theme.folder)).toBe("#c9b3ff");
 });

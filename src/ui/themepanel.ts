@@ -1,7 +1,7 @@
 // Theme & settings popover, opened from the Theme button in the title bar.
 import { api, asAppError, type Appearance, type Settings, type Theme } from "../api";
 import type { SettingsStore } from "../settings";
-import { applyTheme, contrastWarnings, PRESETS, sameTheme } from "../theme";
+import { applyTheme, contrastWarnings, FOLDER_COLOURS, PRESETS, sameTheme } from "../theme";
 import { esc } from "./icons";
 
 export interface ThemePanelOptions {
@@ -64,7 +64,8 @@ export function openThemePanel(o: ThemePanelOptions): void {
       <div class="crow">Appearance <span class="chips">${(["auto", "light", "dark"] as Appearance[]).map((a) => chip("data-appearance", a, a[0].toUpperCase() + a.slice(1), st().appearance === a)).join("")}</span></div>
       <label class="crow">Background <input type="color" data-color="ground" value="${esc(t.ground)}"></label>
       <label class="crow">Accent <input type="color" data-color="accent" value="${esc(t.accent)}"></label>
-      <label class="crow">Folders <input type="color" data-color="folder" value="${esc(t.folder)}"></label>
+      <div class="crow">Folders <span class="fswatches" role="group" aria-label="Folder colour">${FOLDER_COLOURS.map((c) =>
+        `<button type="button" class="fsw" data-folder="${c.hex}" style="background:${c.hex}" aria-label="${c.name} folders" title="${c.name}" aria-pressed="${t.folder.toLowerCase() === c.hex}"></button>`).join("")}</span></div>
       <div class="crow">Pastels <span class="pastels">${t.pastels.map((c, i) => `<input type="color" data-pastel="${i}" value="${esc(c)}" aria-label="Pastel ${i + 1}">`).join("")}</span></div>
       <label class="crow">Corners <input type="range" data-num="radius" min="0" max="24" step="1" value="${t.radius}"></label>
       <label class="crow">Shadow <input type="range" data-num="shadow" min="0" max="6" step="0.5" value="${t.shadow}"></label>
@@ -123,6 +124,7 @@ export function openThemePanel(o: ThemePanelOptions): void {
       return;
     }
     if (b.dataset.appearance) return set({ appearance: b.dataset.appearance as Appearance });
+    if (b.dataset.folder) return edit({ folder: b.dataset.folder });
     if (b.dataset.defaultView) return set({ defaultView: b.dataset.defaultView as Settings["defaultView"] });
     if (b.dataset.start) {
       if (b.dataset.start !== "custom") return set({ startFolder: b.dataset.start as Settings["startFolder"] });

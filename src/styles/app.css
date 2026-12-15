@@ -309,6 +309,10 @@ dt { color: var(--mute); } dd { font-weight: 600; text-align: right; overflow-wr
 .crow, .srow { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 40px; font-size: 14px; }
 .chips { display: flex; flex-wrap: wrap; gap: 5px; justify-content: flex-end; }
 .pastels { display: flex; gap: 5px; }
+.fswatches { display: grid; grid-template-columns: repeat(5, 22px); gap: 6px; }
+.fsw { width: 22px; height: 22px; padding: 0; border: var(--bw) solid #141414; border-radius: 50%; cursor: pointer; box-shadow: 1.5px 1.5px 0 var(--sh); transition: transform 0.15s var(--spring); }
+.fsw:hover, .fsw:focus-visible { transform: scale(1.15); }
+.fsw[aria-pressed="true"] { outline: var(--bw) solid var(--ink); outline-offset: 2px; }
 .pop input[type="color"] { -webkit-appearance: none; appearance: none; width: 30px; height: 30px; padding: 0; border: var(--bw) solid var(--line); border-radius: 50%; background: none; cursor: pointer; box-shadow: 1.5px 1.5px 0 var(--sh); transition: transform 0.15s var(--spring); }
 .pastels input[type="color"] { width: 24px; height: 24px; }
 .pop input[type="color"]:hover { transform: scale(1.1); }

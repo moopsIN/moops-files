@@ -36,3 +36,15 @@ describe("applyTheme", () => {
     expect(sameTheme({ ...DEFAULT_THEME, radius: 2 }, DEFAULT_THEME)).toBe(false);
   });
 });
+
+import { FOLDER_COLOURS } from "./theme";
+
+describe("folder colours", () => {
+  it("include every preset's folder colour", () => {
+    const hexes = FOLDER_COLOURS.map((c) => c.hex);
+    for (const p of PRESETS) expect(hexes, p.name).toContain(p.folder);
+  });
+  it("are all light enough for the black outline and emblems", () => {
+    for (const c of FOLDER_COLOURS) expect(contrast(c.hex, "#141414"), c.name).toBeGreaterThan(7);
+  });
+});
