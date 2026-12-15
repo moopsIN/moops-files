@@ -181,7 +181,8 @@ mod tests {
             2048,
         );
         assert_eq!(e.kind, Kind::Pdf);
-        assert_eq!(e.original, "/home/me/Docs/report.pdf");
+        let expected = Path::new("/home/me/Docs").join("report.pdf"); // "\\" on Windows
+        assert_eq!(e.original, expected.to_string_lossy());
         assert_eq!((e.size, e.deleted), (2048, 1_700_000_000_000));
         let d = entry(
             "id2".into(),
