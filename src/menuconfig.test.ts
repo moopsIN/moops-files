@@ -20,7 +20,7 @@ describe("menu layouts", () => {
 
   it("drops unknown or repeated keys and puts missing items back near their default place", () => {
     expect(layoutFor("folder", ["refresh", "bogus", "refresh", "-", "new-folder"])).toEqual([
-      "refresh", "reveal-folder", "terminal", "pin", "copy-path", "-", "new-folder", "new-file", "paste", "hidden",
+      "refresh", "terminal", "pin", "copy-path", "-", "new-folder", "new-file", "paste", "hidden",
     ]);
   });
 

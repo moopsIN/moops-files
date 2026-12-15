@@ -19,14 +19,14 @@ test("right-click a file: menu with OS wording, disabled items and Escape", asyn
   await openFolder(page, "Desktop");
   await tile(page, "todo.md").click({ button: "right" });
   await expect(tile(page, "todo.md")).toHaveClass(/\bsel\b/);
-  await expect(item(page, /Show in Finder/)).toBeVisible(); // Playwright's WebKit reports macOS
+  await expect(item(page, /Show in (Finder|Explorer|Files)/)).toHaveCount(0); // removed from menus (2026-12-15)
   await expect(item(page, /^Open(?! in| with)/)).toBeFocused();
   await expect(item(page, /Pin to sidebar/)).toBeDisabled(); // only folders
   await page.keyboard.press("Escape");
   await expect(menu(page)).toBeHidden();
 });
 
-test("menu actions: rename, duplicate, copy path, reveal", async ({ page }) => {
+test("menu actions: rename, duplicate, copy path", async ({ page }) => {
   await openFolder(page, "Desktop");
   await tile(page, "todo.md").click({ button: "right" });
   await item(page, /^Duplicate/).click();
@@ -38,11 +38,8 @@ test("menu actions: rename, duplicate, copy path, reveal", async ({ page }) => {
   await expect(tile(page, "notes2.md")).toBeVisible();
   await tile(page, "notes2.md").click({ button: "right" });
   await item(page, /^Copy path/).click();
-  await tile(page, "notes2.md").click({ button: "right" });
-  await item(page, /Show in Finder/).click();
   await expect.poll(() => page.evaluate(() => window.__mockfs!.log)).toMatchObject({
     text: ["/Users/sample/Desktop/notes2.md"],
-    revealed: ["/Users/sample/Desktop/notes2.md"],
   });
 });
 
@@ -52,7 +49,6 @@ test("keyboard: menu key opens the menu on the selection; arrows and Enter pick"
   await page.keyboard.press("Shift+F10");
   await expect(menu(page)).toBeVisible();
   await page.keyboard.press("ArrowDown"); // Open with…
-  await page.keyboard.press("ArrowDown"); // Show in Finder
   await page.keyboard.press("ArrowDown"); // Open in Terminal
   await page.keyboard.press("ArrowDown"); // Cut
   await expect(item(page, /^Cut/)).toBeFocused();

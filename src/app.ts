@@ -8,7 +8,7 @@ import {
   parentPath, pruneSelection, selectAll, sortEntries, type Selection, type SortKey,
 } from "./logic";
 import type { Os } from "./platform";
-import { labelFor, revealLabel } from "./keys";
+import { labelFor } from "./keys";
 import { forgetPaths, getFolderView, movePaths, setFolderView, setTag, TAG_COLORS, togglePin, type Tags } from "./prefs";
 import type { SettingsStore } from "./settings";
 import { closeThemePanel, openThemePanel } from "./ui/themepanel";
@@ -1100,8 +1100,7 @@ export function startApp(frame: Frame, os: Os, toast: Toast, store: SettingsStor
       purge: () => void purgeSel(),
       "empty-trash": () => void emptyTrash(),
       open: () => { const s = byPath.get(S.sel.anchor ?? ""); if (s) open(s); },
-      reveal: () => void revealSel(),
-      "reveal-folder": () => void api.reveal(S.path).catch(fail),
+      reveal: () => void revealSel(), // ⌘⇧R / Ctrl+Shift+R; no longer in the menus (user request 2026-12-15)
       terminal: () => void openTerminal(),
       "open-with": () => void openWithMenu(),
       compress: () => void compressSel(arg === "targz" ? "targz" : "zip"),
@@ -1189,7 +1188,6 @@ export function startApp(frame: Frame, os: Os, toast: Toast, store: SettingsStor
     const items = new Map<string, MenuEntry[]>([
       ["open", [{ id: "open", label: "Open", shortcut: sc("open"), disabled: !one }]],
       ["open-with", [{ id: "open-with", label: "Open with…", disabled: !one || (sel[0]?.kind === "dir" && openWithMode === "list") }]],
-      ["reveal", [{ id: "reveal", label: revealLabel(S.os), shortcut: sc("reveal") }]],
       ["terminal", [{ id: "terminal", label: "Open in Terminal", shortcut: sc("terminal") }]],
       ["cut", [{ id: "cut", label: "Cut", shortcut: sc("cut") }]],
       ["copy", [{ id: "copy", label: "Copy", shortcut: sc("copy") }]],
@@ -1224,7 +1222,6 @@ export function startApp(frame: Frame, os: Os, toast: Toast, store: SettingsStor
       ["paste", [{ id: "paste", label: "Paste", shortcut: sc("paste"), disabled: !!S.error }]],
       ["hidden", [{ id: "hidden", label: "Show hidden files", shortcut: sc("hidden"), checked: S.hidden }]],
       ["refresh", [{ id: "refresh", label: "Refresh", shortcut: sc("refresh") }]],
-      ["reveal-folder", [{ id: "reveal-folder", label: revealLabel(S.os) }]],
       ["terminal", [{ id: "terminal", label: "Open in Terminal", shortcut: sc("terminal") }]],
       ["pin", [{ id: "pin", label: pins.includes(S.path) ? "Unpin this folder" : "Pin this folder" }]],
       ["copy-path", [{ id: "copy-path", label: "Copy path" }]],

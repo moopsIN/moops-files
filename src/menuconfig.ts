@@ -10,7 +10,6 @@ export const MENU_ITEMS: Record<MenuName, { key: string; label: string; fixed?: 
   file: [
     { key: "open", label: "Open" },
     { key: "open-with", label: "Open with…" },
-    { key: "reveal", label: "Show in file browser" },
     { key: "terminal", label: "Open in Terminal" },
     { key: "cut", label: "Cut" },
     { key: "copy", label: "Copy" },
@@ -31,7 +30,6 @@ export const MENU_ITEMS: Record<MenuName, { key: string; label: string; fixed?: 
     { key: "paste", label: "Paste" },
     { key: "hidden", label: "Show hidden files" },
     { key: "refresh", label: "Refresh" },
-    { key: "reveal-folder", label: "Show in file browser" },
     { key: "terminal", label: "Open in Terminal" },
     { key: "pin", label: "Pin this folder" },
     { key: "copy-path", label: "Copy path" },
@@ -40,8 +38,8 @@ export const MENU_ITEMS: Record<MenuName, { key: string; label: string; fixed?: 
 
 /** The built-in layouts ("-" is a divider). */
 export const DEFAULT_LAYOUT: Record<MenuName, string[]> = {
-  file: ["open", "open-with", "reveal", "terminal", "-", "cut", "copy", "paste", "duplicate", "compress", "extract", "rename", "-", "tag", "pin", "copy-path", "-", "trash", "delete-forever"],
-  folder: ["new-folder", "new-file", "paste", "-", "hidden", "-", "refresh", "reveal-folder", "terminal", "pin", "copy-path"],
+  file: ["open", "open-with", "terminal", "-", "cut", "copy", "paste", "duplicate", "compress", "extract", "rename", "-", "tag", "pin", "copy-path", "-", "trash", "delete-forever"],
+  folder: ["new-folder", "new-file", "paste", "-", "hidden", "-", "refresh", "terminal", "pin", "copy-path"],
 };
 
 /** The saved layout made whole: unknown keys dropped, items added since are put back where the default has them. */

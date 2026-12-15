@@ -40,7 +40,6 @@ pub fn install(app: &tauri::App) -> tauri::Result<()> {
             &item("new-file", "New File", Some("CmdOrCtrl+Alt+N"))?,
             &sep()?,
             &item("open", "Open", Some("CmdOrCtrl+Down"))?,
-            &item("reveal", "Show in Finder", Some("CmdOrCtrl+Shift+R"))?,
             &item("terminal", "Open in Terminal", Some("CmdOrCtrl+Alt+T"))?,
             &sep()?,
             &item("rename", "Rename", None)?,

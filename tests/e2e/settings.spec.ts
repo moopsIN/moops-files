@@ -148,7 +148,7 @@ test("right-click menu: hide, move, add dividers and reset", async ({ page }) =>
   await tile(page, "todo.md").click({ button: "right" });
   const items = await page.getByRole("menu").getByRole("menuitem").allTextContents();
   expect(items.some((t) => t.startsWith("Copy") && !t.startsWith("Copy path"))).toBe(false);
-  expect(items.findIndex((t) => t.startsWith("Open in Terminal"))).toBeLessThan(items.findIndex((t) => t.startsWith("Show in")));
+  expect(items.findIndex((t) => t.startsWith("Open in Terminal"))).toBeLessThan(items.findIndex((t) => t.startsWith("Open with")));
   await page.keyboard.press("Escape");
   await openSettings(page, "Right-click menu");
   await fileMenu.getByRole("button", { name: "Add divider" }).click();
