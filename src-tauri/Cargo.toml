@@ -34,7 +34,7 @@ tar = "0.4.47"
 flate2 = "1.1.11"
 lzma-rs = "0.3.0"
 bzip2-rs = "0.1.2"
-sevenz-rust2 = "0.28.0"
+sevenz-rust2 = { version = "0.28.0", default-features = false, features = ["util", "ppmd", "bzip2", "deflate"] } # extract only; no encryption
 
 
 # Read the optimization guideline for more details: https://tauri.app/concept/size/#cargo-configuration
@@ -46,6 +46,8 @@ panic = "abort"
 strip = true
 
 [dev-dependencies]
+sevenz-rust2 = { version = "0.28.0", default-features = false, features = ["util", "compress"] } # build 7z fixtures in tests
+bzip2 = "0.6" # build .tar.bz2 fixtures in tests
 tempfile = "3.27.0"
 
 [target.'cfg(target_os = "macos")'.dependencies]

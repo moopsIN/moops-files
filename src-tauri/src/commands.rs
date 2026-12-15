@@ -363,3 +363,74 @@ pub async fn apps_for(path: String) -> AppResult<Vec<AppChoice>> {
 pub async fn open_with(path: String, app: String) -> AppResult<()> {
     blocking(move || openwith::open_with(&PathBuf::from(path), &app)).await
 }
+
+// ---------- Phase 7: archives ----------
+
+use crate::archive::{self, CreateFormat};
+
+/// Shared runner for long jobs with progress events and Cancel (copy/move, compress, extract).
+async fn run_op<T: Send + 'static>(
+    app: AppHandle,
+    ops_state: State<'_, Ops>,
+    id: u32,
+    job: impl FnOnce(&AtomicBool, &mut dyn FnMut(u64, u64, &str)) -> AppResult<T> + Send + 'static,
+) -> AppResult<T> {
+    let flag = Arc::new(AtomicBool::new(false));
+    ops_state.0.lock().unwrap().insert(id, flag.clone());
+    let res = blocking({
+        let flag = flag.clone();
+        move || {
+            let mut report = |done: u64, total: u64, name: &str| {
+                let _ = app.emit(
+                    PROGRESS_EVENT,
+                    OpProgress {
+                        id,
+                        done,
+                        total,
+                        name: name.to_string(),
+                    },
+                );
+            };
+            job(&flag, &mut report)
+        }
+    })
+    .await;
+    ops_state.0.lock().unwrap().remove(&id);
+    res
+}
+
+#[tauri::command]
+pub async fn compress(
+    app: AppHandle,
+    ops_state: State<'_, Ops>,
+    id: u32,
+    targets: Vec<String>,
+    dest: String,
+    format: CreateFormat,
+) -> AppResult<String> {
+    run_op(app, ops_state, id, move |cancel, progress| {
+        archive::compress(
+            &paths(targets),
+            &PathBuf::from(dest),
+            format,
+            cancel,
+            progress,
+        )
+        .map(|p| p.to_string_lossy().into_owned())
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn extract(
+    app: AppHandle,
+    ops_state: State<'_, Ops>,
+    id: u32,
+    path: String,
+) -> AppResult<String> {
+    run_op(app, ops_state, id, move |cancel, progress| {
+        archive::extract(&PathBuf::from(path), cancel, progress)
+            .map(|p| p.to_string_lossy().into_owned())
+    })
+    .await
+}

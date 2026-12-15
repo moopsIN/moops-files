@@ -1,3 +1,4 @@
+mod archive;
 mod bin_ops;
 mod clip;
 mod commands;
@@ -60,6 +61,8 @@ pub fn run() {
             commands::open_with_mode,
             commands::apps_for,
             commands::open_with,
+            commands::compress,
+            commands::extract,
         ])
         .manage(commands::Ops::default())
         .manage(watcher::FolderWatcher::default())
