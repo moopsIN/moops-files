@@ -1,7 +1,8 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "MoopsFiles",
-  "version": "0.0.0",
+  "productName": "Files by Moops",
+  "mainBinaryName": "files-by-moops",
+  "version": "1.0.0",
   "identifier": "com.moopsfiles.app",
   "build": {
     "beforeDevCommand": "npm run dev",
@@ -27,6 +28,47 @@
       "icons/128x128@2x.png",
       "icons/icon.icns",
       "icons/icon.ico"
-    ]
+    ],
+    "publisher": "Moops",
+    "copyright": "Copyright © 2026 Moops. MIT licence.",
+    "license": "MIT",
+    "licenseFile": "../LICENSE",
+    "homepage": "https://github.com/moopsIN/moops-files",
+    "longDescription": "Files by Moops is a friendly file manager for macOS, Windows and Linux: pastel bento cards, themes, folder notes, archives, a Computer view of every drive, and Moops the mascot. Everything stays on your computer.",
+    "macOS": {
+      "minimumSystemVersion": "11.0",
+      "dmg": {
+        "windowSize": {
+          "width": 600,
+          "height": 380
+        },
+        "appPosition": {
+          "x": 170,
+          "y": 190
+        },
+        "applicationFolderPosition": {
+          "x": 430,
+          "y": 190
+        }
+      }
+    },
+    "windows": {
+      "nsis": {
+        "installMode": "currentUser",
+        "displayLanguageSelector": false
+      },
+      "wix": {
+        "language": "en-GB"
+      }
+    },
+    "linux": {
+      "deb": {
+        "desktopTemplate": "linux/files-by-moops.desktop",
+        "section": "utils"
+      },
+      "rpm": {
+        "desktopTemplate": "linux/files-by-moops.desktop"
+      }
+    }
   }
 }
