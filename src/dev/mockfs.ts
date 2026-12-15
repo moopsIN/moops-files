@@ -138,7 +138,7 @@ const trashStore = new Map<string, Node>([
 const log: { opened: string[]; revealed: string[]; text: string[]; exported: string[]; saves: number; systemTrash: number; terminal: string[]; openWith: [string, string][] } =
   { opened: [], revealed: [], text: [], exported: [], saves: 0, systemTrash: 0, terminal: [], openWith: [] };
 // Settings start as the app defaults; tests can preload them through localStorage "mock:settings".
-let mockSettings: Settings = JSON.parse(localStorage.getItem("mock:settings") ?? "null") ?? {
+const MOCK_DEFAULTS: Settings = {
   version: 1, appearance: "auto", defaultView: "grid", defaultSize: 88, startFolder: "home", customFolder: null, lastFolder: null,
   showHidden: false, confirmTrash: false, showMascot: true, sidebarCollapsed: false, closedGroups: [],
   defaultSort: "name", sortDescending: false, foldersFirst: true, openOn: "double", dateFormat: "short", sizeUnits: "binary",
@@ -147,6 +147,8 @@ let mockSettings: Settings = JSON.parse(localStorage.getItem("mock:settings") ??
   tags: {}, pins: [],
   theme: { name: "Sherbet", ground: "#ffe9d9", pastels: ["#ffc8dd", "#bde0fe", "#caf0c4", "#fff1a6", "#dcc8ff"], accent: "#ff5d8f", folder: "#ffd166", radius: 14, shadow: 1.5, mascot: "#5f7d3a" },
 };
+// Like the Rust side, older or partial settings get defaults for anything missing.
+let mockSettings: Settings = { ...MOCK_DEFAULTS, ...JSON.parse(localStorage.getItem("mock:settings") ?? "{}") };
 const userThemes = new Map<string, Theme>();
 const importable: Record<string, Theme> = {
   "/Users/sample/Downloads/night.moopstheme.json": {
