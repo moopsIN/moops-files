@@ -1,16 +1,104 @@
 //! System clipboard for files (and text), so copy / paste works with Finder, Explorer
-//! and Linux file managers. Cut is tracked by the app: no OS has a real "cut" for files.
+//! and Linux file managers. "Cut" uses each system's convention (Phase 9):
+//! - Windows: Explorer's "Preferred DropEffect" = move (2) next to the files;
+//! - Linux: GNOME's `x-special/gnome-copied-files` ("cut\n<uris>") and KDE's `application/x-kde-cutselection`;
+//! - macOS: Finder has no cut (copy, then ⌥⌘V moves), so only the app itself remembers a cut.
 
 use crate::error::{AppError, AppResult, ErrorKind};
-use clipboard_rs::{Clipboard, ClipboardContext};
+use clipboard_rs::{Clipboard, ClipboardContent, ClipboardContext};
+use serde::Serialize;
+
+#[cfg_attr(not(windows), allow(dead_code))]
+const WIN_EFFECT: &str = "Preferred DropEffect";
+#[cfg_attr(not(all(unix, not(target_os = "macos"))), allow(dead_code))]
+const GNOME: &str = "x-special/gnome-copied-files";
+#[cfg_attr(not(all(unix, not(target_os = "macos"))), allow(dead_code))]
+const KDE_CUT: &str = "application/x-kde-cutselection";
+
+/// Files on the clipboard, and whether another app (or we) marked them as cut.
+#[derive(Debug, Default, Clone, PartialEq, Eq, Serialize)]
+pub struct ClipFiles {
+    pub paths: Vec<String>,
+    pub cut: bool,
+}
+
+/// `file://` URI for a path, percent-encoding what URIs don't allow.
+#[cfg_attr(not(all(unix, not(target_os = "macos"))), allow(dead_code))]
+pub fn file_uri(path: &str) -> String {
+    let p = path.replace('\\', "/");
+    let p = if p.starts_with('/') {
+        p
+    } else {
+        format!("/{p}")
+    };
+    let enc: String = p
+        .bytes()
+        .map(|b| match b {
+            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'~' | b'/' | b':' => {
+                (b as char).to_string()
+            }
+            _ => format!("%{b:02X}"),
+        })
+        .collect();
+    format!("file://{enc}")
+}
+
+/// The extra clipboard entries that say "cut" (or "copy") on this OS.
+fn cut_markers(paths: &[String], cut: bool) -> Vec<ClipboardContent> {
+    let _ = (paths, cut);
+    #[allow(unused_mut)]
+    let mut v = Vec::new();
+    #[cfg(windows)]
+    v.push(ClipboardContent::Other(
+        WIN_EFFECT.into(),
+        (if cut { 2u32 } else { 5u32 }).to_le_bytes().to_vec(),
+    ));
+    #[cfg(all(unix, not(target_os = "macos")))]
+    {
+        let uris: Vec<String> = paths.iter().map(|p| file_uri(p)).collect();
+        let body = format!("{}\n{}", if cut { "cut" } else { "copy" }, uris.join("\n"));
+        v.push(ClipboardContent::Other(GNOME.into(), body.into_bytes()));
+        v.push(ClipboardContent::Other(
+            KDE_CUT.into(),
+            (if cut { "1" } else { "0" }).as_bytes().to_vec(),
+        ));
+    }
+    v
+}
+
+/// Did another file manager mark the clipboard's files as cut?
+fn marked_cut(c: &ClipboardContext) -> bool {
+    let _ = c;
+    #[cfg(windows)]
+    if let Ok(b) = c.get_buffer(WIN_EFFECT)
+        && b.len() >= 4
+    {
+        let effect = u32::from_le_bytes([b[0], b[1], b[2], b[3]]);
+        return effect & 2 != 0 && effect & 1 == 0; // DROPEFFECT_MOVE without COPY
+    }
+    #[cfg(all(unix, not(target_os = "macos")))]
+    {
+        if c.get_buffer(GNOME).is_ok_and(|b| b.starts_with(b"cut")) {
+            return true;
+        }
+        if c.get_buffer(KDE_CUT)
+            .is_ok_and(|b| b.first() == Some(&b'1'))
+        {
+            return true;
+        }
+    }
+    false
+}
 
 fn ctx() -> AppResult<ClipboardContext> {
     ClipboardContext::new()
         .map_err(|e| AppError::new(ErrorKind::Io, format!("Clipboard unavailable: {e}")))
 }
 
-pub fn write_files(paths: Vec<String>) -> AppResult<()> {
-    ctx()?.set_files(paths).map_err(|e| {
+pub fn write_files(paths: Vec<String>, cut: bool) -> AppResult<()> {
+    let mut contents = cut_markers(&paths, cut);
+    contents.insert(0, ClipboardContent::Files(paths));
+    ctx()?.set(contents).map_err(|e| {
         AppError::new(
             ErrorKind::Io,
             format!("Couldn’t copy to the clipboard: {e}"),
@@ -27,14 +115,17 @@ pub fn write_text(text: String) -> AppResult<()> {
     })
 }
 
-/// Files on the clipboard as plain paths; empty if it holds no files.
-pub fn read_files() -> AppResult<Vec<String>> {
-    Ok(ctx()?
+/// Files on the clipboard as plain paths (empty if none), and whether they were cut.
+pub fn read_files() -> AppResult<ClipFiles> {
+    let c = ctx()?;
+    let paths: Vec<String> = c
         .get_files()
         .unwrap_or_default()
         .iter()
         .filter_map(|s| normalize(s))
-        .collect())
+        .collect();
+    let cut = !paths.is_empty() && marked_cut(&c);
+    Ok(ClipFiles { paths, cut })
 }
 
 /// Turn what the clipboard gives us ("file:///a%20b", "/a b", "C:\x") into a plain path.
@@ -78,6 +169,21 @@ mod tests {
     use super::*;
 
     #[test]
+    fn file_uris_are_encoded_and_round_trip() {
+        assert_eq!(
+            file_uri("/home/me/My File#1.txt"),
+            "file:///home/me/My%20File%231.txt"
+        );
+        assert_eq!(
+            file_uri("C:\\Users\\me\\a b.txt"),
+            "file:///C:/Users/me/a%20b.txt"
+        );
+        for p in ["/home/me/My File#1.txt", "/tmp/ünï.txt"] {
+            assert_eq!(normalize(&file_uri(p)).unwrap(), p);
+        }
+    }
+
+    #[test]
     fn normalizes_clipboard_paths() {
         assert_eq!(
             normalize("/Users/me/a b.txt").as_deref(),
@@ -115,9 +221,12 @@ mod tests {
             .unwrap()
             .to_string_lossy()
             .into_owned();
-        write_files(vec![p.clone()]).unwrap();
-        let got: Vec<String> = read_files()
-            .unwrap()
+        write_files(vec![p.clone()], true).unwrap();
+        let read = read_files().unwrap();
+        // macOS has no "cut" on the clipboard; Windows and Linux carry the flag.
+        assert_eq!(read.cut, !cfg!(target_os = "macos"));
+        let got: Vec<String> = read
+            .paths
             .iter()
             .map(|s| {
                 std::fs::canonicalize(s)

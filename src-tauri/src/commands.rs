@@ -214,12 +214,12 @@ pub fn cancel_op(ops_state: State<'_, Ops>, id: u32) {
 // ---------- Phase 4: system clipboard ----------
 
 #[tauri::command]
-pub async fn clipboard_write_files(targets: Vec<String>) -> AppResult<()> {
-    blocking(move || crate::clip::write_files(targets)).await
+pub async fn clipboard_write_files(targets: Vec<String>, cut: Option<bool>) -> AppResult<()> {
+    blocking(move || crate::clip::write_files(targets, cut.unwrap_or(false))).await
 }
 
 #[tauri::command]
-pub async fn clipboard_read_files() -> AppResult<Vec<String>> {
+pub async fn clipboard_read_files() -> AppResult<crate::clip::ClipFiles> {
     blocking(crate::clip::read_files).await
 }
 
