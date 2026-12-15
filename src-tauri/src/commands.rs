@@ -287,10 +287,3 @@ pub fn mark_ready(app: AppHandle) {
         app.exit(0);
     }
 }
-
-// ---------- glass background ----------
-
-#[tauri::command]
-pub fn glass_supported() -> bool {
-    crate::glass::SUPPORTED
-}

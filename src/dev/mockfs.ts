@@ -117,13 +117,12 @@ function validName(name: string): string {
 }
 const clone = (n: Node): Node => ({ ...n, children: n.children && Object.fromEntries(Object.entries(n.children).map(([k, v]) => [k, clone(v)])) });
 const trashStore = new Map<string, Node>();
-const log: { opened: string[]; revealed: string[]; text: string[]; exported: string[]; saves: number; glass: boolean[] } =
-  { opened: [], revealed: [], text: [], exported: [], saves: 0, glass: [] };
-const currentOsFromQuery = () => new URLSearchParams(location.search).get("os");
+const log: { opened: string[]; revealed: string[]; text: string[]; exported: string[]; saves: number } =
+  { opened: [], revealed: [], text: [], exported: [], saves: 0 };
 // Settings start as the app defaults; tests can preload them through localStorage "mock:settings".
 let mockSettings: Settings = JSON.parse(localStorage.getItem("mock:settings") ?? "null") ?? {
   version: 1, appearance: "auto", defaultView: "grid", defaultSize: 88, startFolder: "home", customFolder: null, lastFolder: null,
-  showHidden: false, confirmTrash: false, glass: false, tags: {}, pins: [],
+  showHidden: false, confirmTrash: false, tags: {}, pins: [],
   theme: { name: "Sherbet", ground: "#ffe9d9", pastels: ["#ffc8dd", "#bde0fe", "#caf0c4", "#fff1a6", "#dcc8ff"], accent: "#ff5d8f", folder: "#ffd166", radius: 14, shadow: 1.5 },
 };
 const userThemes = new Map<string, Theme>();
@@ -311,8 +310,6 @@ export function installMockFs(): void {
       case "plugin:dialog|open":
       case "plugin:dialog|save":
         return nextDialog.shift() ?? null;
-      case "glass_supported":
-        return currentOsFromQuery() !== "linux";
       case "mark_ready":
       case "watch_dir":
       case "cancel_op":

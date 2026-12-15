@@ -1,6 +1,5 @@
 // Theme & settings popover, opened from the Theme button in the title bar.
 import { api, asAppError, type Appearance, type Settings, type Theme } from "../api";
-import { applyGlass, glassSupported } from "../glass";
 import type { SettingsStore } from "../settings";
 import { applyTheme, contrastWarnings, PRESETS, sameTheme } from "../theme";
 import { esc } from "./icons";
@@ -27,7 +26,6 @@ export function openThemePanel(o: ThemePanelOptions): void {
   let tab: "theme" | "settings" = "theme";
   let userThemes: Theme[] = [];
   let naming = false;
-  let glassOk = true; // replaced by what the OS says once the panel opens
   const st = () => o.store.get();
 
   const place = () => {
@@ -64,7 +62,6 @@ export function openThemePanel(o: ThemePanelOptions): void {
     return `
       <div class="pres">${PRESETS.map((p) => swatch(p, false)).join("")}${userThemes.map((p) => swatch(p, true)).join("")}</div>
       <div class="crow">Appearance <span class="chips">${(["auto", "light", "dark"] as Appearance[]).map((a) => chip("data-appearance", a, a[0].toUpperCase() + a.slice(1), st().appearance === a)).join("")}</span></div>
-      <label class="crow"><span>Glass background${glassOk ? "" : '<small class="mut"> · not available on Linux</small>'}</span><input type="checkbox" role="switch" class="switch" data-glass ${st().glass ? "checked" : ""} ${glassOk ? "" : "disabled"}></label>
       <label class="crow">Background <input type="color" data-color="ground" value="${esc(t.ground)}"></label>
       <label class="crow">Accent <input type="color" data-color="accent" value="${esc(t.accent)}"></label>
       <label class="crow">Folders <input type="color" data-color="folder" value="${esc(t.folder)}"></label>
@@ -187,13 +184,6 @@ export function openThemePanel(o: ThemePanelOptions): void {
   panel.addEventListener("change", (e) => {
     const t = e.target as HTMLInputElement;
     if (t.dataset.bool) set({ [t.dataset.bool]: t.checked } as Partial<Settings>);
-    if (t.hasAttribute("data-glass")) {
-      void applyGlass(t.checked).then((on) => {
-        o.store.update({ glass: on });
-        if (t.checked && !on) o.toast("This system can’t blur the window background");
-        render();
-      });
-    }
   });
 
   const onDown = (e: MouseEvent) => {
@@ -227,6 +217,5 @@ export function openThemePanel(o: ThemePanelOptions): void {
   place();
   render();
   void refreshUserThemes();
-  void glassSupported().then((ok) => { glassOk = ok; render(); });
   panel.querySelector<HTMLElement>('[data-tab="theme"]')?.focus();
 }

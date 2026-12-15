@@ -117,8 +117,6 @@ pub struct Settings {
     pub last_folder: Option<String>,
     pub show_hidden: bool,
     pub confirm_trash: bool,
-    /// Blurred, see-through window background (macOS / Windows). Off by default.
-    pub glass: bool,
     pub tags: BTreeMap<String, String>,
     pub pins: Vec<String>,
 }
@@ -136,7 +134,6 @@ impl Default for Settings {
             last_folder: None,
             show_hidden: false,
             confirm_trash: false,
-            glass: false,
             tags: BTreeMap::new(),
             pins: Vec::new(),
         }
@@ -289,12 +286,16 @@ mod tests {
     }
 
     #[test]
-    fn glass_is_off_by_default_and_old_files_without_it_load() {
-        assert!(!Settings::default().glass);
+    fn unknown_old_fields_are_ignored() {
+        // e.g. "glass" from a removed feature
         let d = tempdir().unwrap();
-        fs::write(d.path().join("settings.json"), r#"{"appearance":"dark"}"#).unwrap();
-        let (s, _) = load(d.path());
-        assert!(!s.glass);
+        fs::write(
+            d.path().join("settings.json"),
+            r#"{"appearance":"dark","glass":true}"#,
+        )
+        .unwrap();
+        let (s, recovered) = load(d.path());
+        assert!(!recovered);
         assert_eq!(s.appearance, "dark");
     }
 
