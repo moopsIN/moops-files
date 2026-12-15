@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import {
-  DEFAULT_VIEW, forgetPaths, getFolderView, getPins, getTags, movePaths, setFolderView, setTag, togglePin,
+  DEFAULT_VIEW, forgetPaths, getFolderView, movePaths, setFolderView, setTag, takeLegacyTagsAndPins, togglePin,
 } from "./prefs";
 
 describe("per-folder views", () => {
@@ -17,10 +17,9 @@ describe("per-folder views", () => {
     expect(getFolderView("/b")).toEqual({ view: "compact", size: 120 });
   });
 
-  it("new folders inherit the most recently used view", () => {
-    setFolderView("/a", { view: "list", size: 60 }, localStorage, 5);
-    setFolderView("/b", { view: "compact", size: 120 }, localStorage, 1);
-    expect(getFolderView("/new")).toEqual({ view: "list", size: 60 });
+  it("new folders use the default view from settings", () => {
+    setFolderView("/a", { view: "list", size: 60 });
+    expect(getFolderView("/new", { view: "compact", size: 100 })).toEqual({ view: "compact", size: 100 });
   });
 
   it("survives corrupt storage", () => {
@@ -41,36 +40,38 @@ describe("per-folder views", () => {
 
 
 describe("tags and pins", () => {
-  beforeEach(() => localStorage.clear());
-
-  it("sets and clears colour tags", () => {
-    setTag(["/a", "/b"], "#ff5d8f");
-    expect(getTags()).toEqual({ "/a": "#ff5d8f", "/b": "#ff5d8f" });
-    setTag(["/a"], null);
-    expect(getTags()).toEqual({ "/b": "#ff5d8f" });
+  it("sets and clears colour tags without mutating", () => {
+    const t0 = {};
+    const t1 = setTag(t0, ["/a", "/b"], "#ff5d8f");
+    expect(t1).toEqual({ "/a": "#ff5d8f", "/b": "#ff5d8f" });
+    expect(t0).toEqual({});
+    expect(setTag(t1, ["/a"], null)).toEqual({ "/b": "#ff5d8f" });
   });
 
   it("pins and unpins folders", () => {
-    expect(togglePin("/x")).toBe(true);
-    expect(togglePin("/y")).toBe(true);
-    expect(getPins()).toEqual(["/x", "/y"]);
-    expect(togglePin("/x")).toBe(false);
-    expect(getPins()).toEqual(["/y"]);
+    let [pins, added] = togglePin([], "/x");
+    expect(added).toBe(true);
+    [pins] = togglePin(pins, "/y");
+    expect(pins).toEqual(["/x", "/y"]);
+    [pins, added] = togglePin(pins, "/x");
+    expect([pins, added]).toEqual([["/y"], false]);
   });
 
   it("follows renames and moves, including things inside moved folders", () => {
-    setTag(["/a/f.txt", "/a/sub/g.txt", "/ab"], "#2ec4a6");
-    togglePin("/a/sub");
-    movePaths([["/a", "/z"]]);
-    expect(Object.keys(getTags()).sort()).toEqual(["/ab", "/z/f.txt", "/z/sub/g.txt"]);
-    expect(getPins()).toEqual(["/z/sub"]);
+    const out = movePaths({ tags: { "/a/f.txt": "#2ec4a6", "/a/sub/g.txt": "#2ec4a6", "/ab": "#2ec4a6" }, pins: ["/a/sub"] }, [["/a", "/z"]]);
+    expect(Object.keys(out.tags).sort()).toEqual(["/ab", "/z/f.txt", "/z/sub/g.txt"]);
+    expect(out.pins).toEqual(["/z/sub"]);
   });
 
   it("forgets deleted items", () => {
-    setTag(["/a", "/a/b", "/c"], "#3a86ff");
-    togglePin("/a/b");
-    forgetPaths(["/a"]);
-    expect(getTags()).toEqual({ "/c": "#3a86ff" });
-    expect(getPins()).toEqual([]);
+    const out = forgetPaths({ tags: { "/a": "#3a86ff", "/a/b": "#3a86ff", "/c": "#3a86ff" }, pins: ["/a/b"] }, ["/a"]);
+    expect(out).toEqual({ tags: { "/c": "#3a86ff" }, pins: [] });
+  });
+
+  it("moves Phase 4 localStorage tags and pins out exactly once", () => {
+    localStorage.setItem("moops:tags", JSON.stringify({ "/a": "#ff5d8f" }));
+    localStorage.setItem("moops:pins", JSON.stringify(["/p"]));
+    expect(takeLegacyTagsAndPins()).toEqual({ tags: { "/a": "#ff5d8f" }, pins: ["/p"] });
+    expect(takeLegacyTagsAndPins()).toBeNull();
   });
 });

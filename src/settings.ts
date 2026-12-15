@@ -1,0 +1,33 @@
+// The settings store: loaded once from Rust, changed in memory, saved shortly after each change.
+import { api, type Settings } from "./api";
+import { DEFAULT_THEME } from "./theme";
+
+export const DEFAULT_SETTINGS: Settings = {
+  version: 1, appearance: "auto", theme: DEFAULT_THEME, defaultView: "grid", defaultSize: 88,
+  startFolder: "home", customFolder: null, lastFolder: null, showHidden: false, confirmTrash: false, tags: {}, pins: [],
+};
+
+export interface SettingsStore {
+  get: () => Settings;
+  update: (patch: Partial<Settings>) => void;
+  flush: () => Promise<void>;
+}
+
+export function createSettingsStore(initial: Settings, save: (s: Settings) => Promise<unknown> = api.saveSettings, delayMs = 400): SettingsStore {
+  let current = initial;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const flush = async () => {
+    clearTimeout(timer);
+    timer = undefined;
+    await save(current).catch(() => {}); // a failed save keeps the in-memory settings; the next change retries
+  };
+  return {
+    get: () => current,
+    update(patch) {
+      current = { ...current, ...patch };
+      clearTimeout(timer);
+      timer = setTimeout(() => void flush(), delayMs);
+    },
+    flush,
+  };
+}

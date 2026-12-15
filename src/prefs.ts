@@ -16,13 +16,10 @@ function read(store: Storage): Record<string, FolderView & { t: number }> {
   }
 }
 
-/** The view for `path`: its own if saved, else the last one used anywhere, else the default. */
-export function getFolderView(path: string, store: Storage = localStorage): FolderView {
-  const all = read(store);
-  const own = all[path];
-  if (own) return { view: own.view, size: own.size };
-  const last = Object.values(all).sort((a, b) => b.t - a.t)[0];
-  return last ? { view: last.view, size: last.size } : { ...DEFAULT_VIEW };
+/** The view for `path`: its own if saved, else `fallback` (the default view from settings). */
+export function getFolderView(path: string, fallback: FolderView = DEFAULT_VIEW, store: Storage = localStorage): FolderView {
+  const own = read(store)[path];
+  return own ? { view: own.view, size: own.size } : { ...fallback };
 }
 
 export function setFolderView(path: string, v: FolderView, store: Storage = localStorage, now = Date.now()): void {
@@ -40,51 +37,28 @@ export function setFolderView(path: string, v: FolderView, store: Storage = loca
 }
 
 // ---------- colour tags and pinned folders ----------
+// Pure helpers over plain data; the data itself lives in the settings file (settings.ts).
 export const TAG_COLORS = ["#ff5d8f", "#ffb703", "#2ec4a6", "#3a86ff", "#9d7bff"] as const;
-const TAGS_KEY = "moops:tags";
-const PINS_KEY = "moops:pins";
 
-function readJson<T>(store: Storage, key: string, fallback: T): T {
-  try {
-    const v = JSON.parse(store.getItem(key) ?? "null");
-    return v ?? fallback;
-  } catch {
-    return fallback;
-  }
-}
-function writeJson(store: Storage, key: string, v: unknown): void {
-  try {
-    store.setItem(key, JSON.stringify(v));
-  } catch {
-    /* unavailable: not remembered */
-  }
-}
-
-export const getTags = (store: Storage = localStorage): Record<string, string> => readJson(store, TAGS_KEY, {});
+export type Tags = Record<string, string>;
 
 /** Set or clear (color = null) the tag on each path. */
-export function setTag(paths: string[], color: string | null, store: Storage = localStorage): void {
-  const tags = getTags(store);
+export function setTag(tags: Tags, paths: string[], color: string | null): Tags {
+  const out = { ...tags };
   for (const p of paths) {
-    if (color) tags[p] = color;
-    else delete tags[p];
+    if (color) out[p] = color;
+    else delete out[p];
   }
-  writeJson(store, TAGS_KEY, tags);
+  return out;
 }
 
-export const getPins = (store: Storage = localStorage): string[] => readJson(store, PINS_KEY, []);
-
-export function togglePin(path: string, store: Storage = localStorage): boolean {
-  const pins = getPins(store);
-  const i = pins.indexOf(path);
-  if (i >= 0) pins.splice(i, 1);
-  else pins.push(path);
-  writeJson(store, PINS_KEY, pins);
-  return i < 0;
+/** Add or remove a pin. Returns the new list and whether it was added. */
+export function togglePin(pins: string[], path: string): [string[], boolean] {
+  return pins.includes(path) ? [pins.filter((p) => p !== path), false] : [[...pins, path], true];
 }
 
-/** Keep tags and pins attached when items are renamed or moved (old path -> new path, folders too). */
-export function movePaths(moves: [string, string][], store: Storage = localStorage): void {
+/** Keep tags and pins attached when items are renamed or moved (old -> new, folders too). */
+export function movePaths(data: { tags: Tags; pins: string[] }, moves: [string, string][]): { tags: Tags; pins: string[] } {
   const remap = (p: string) => {
     for (const [from, to] of moves) {
       if (p === from) return to;
@@ -92,15 +66,31 @@ export function movePaths(moves: [string, string][], store: Storage = localStora
     }
     return p;
   };
-  const tags = getTags(store);
-  writeJson(store, TAGS_KEY, Object.fromEntries(Object.entries(tags).map(([k, v]) => [remap(k), v])));
-  writeJson(store, PINS_KEY, getPins(store).map(remap));
+  return {
+    tags: Object.fromEntries(Object.entries(data.tags).map(([k, v]) => [remap(k), v])),
+    pins: data.pins.map(remap),
+  };
 }
 
-/** Forget tags and pins of deleted items. */
-export function forgetPaths(paths: string[], store: Storage = localStorage): void {
+/** Drop tags and pins of deleted items. */
+export function forgetPaths(data: { tags: Tags; pins: string[] }, paths: string[]): { tags: Tags; pins: string[] } {
   const gone = (p: string) => paths.some((d) => p === d || p.startsWith(d + "/") || p.startsWith(d + "\\"));
-  const tags = getTags(store);
-  writeJson(store, TAGS_KEY, Object.fromEntries(Object.entries(tags).filter(([k]) => !gone(k))));
-  writeJson(store, PINS_KEY, getPins(store).filter((p) => !gone(p)));
+  return {
+    tags: Object.fromEntries(Object.entries(data.tags).filter(([k]) => !gone(k))),
+    pins: data.pins.filter((p) => !gone(p)),
+  };
+}
+
+/** Tags and pins saved by Phase 4 builds (localStorage), to move into the settings file once. */
+export function takeLegacyTagsAndPins(store: Storage = localStorage): { tags: Tags; pins: string[] } | null {
+  try {
+    const tags = JSON.parse(store.getItem("moops:tags") ?? "null");
+    const pins = JSON.parse(store.getItem("moops:pins") ?? "null");
+    if (!tags && !pins) return null;
+    store.removeItem("moops:tags");
+    store.removeItem("moops:pins");
+    return { tags: tags ?? {}, pins: pins ?? [] };
+  } catch {
+    return null;
+  }
 }
