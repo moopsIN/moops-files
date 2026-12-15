@@ -104,10 +104,13 @@ test.describe("views and theme", () => {
     expect(sel).toBe("rgb(20, 20, 20)"); // --on
   });
 
-  test("buttons that are not built yet say so in a toast", async ({ page }) => {
+  test("the Theme button toggles the theme panel", async ({ page }) => {
     await open(page, 1280);
     await page.locator("#theme-btn").click();
-    await expect(page.locator(".toast")).toContainText("Phase 5");
+    await expect(page.getByRole("dialog", { name: "Theme and settings" })).toBeVisible();
+    await expect(page.locator("#theme-btn")).toHaveAttribute("aria-expanded", "true");
+    await page.locator("#theme-btn").click();
+    await expect(page.getByRole("dialog", { name: "Theme and settings" })).toBeHidden();
   });
 });
 

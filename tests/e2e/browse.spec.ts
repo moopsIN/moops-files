@@ -99,13 +99,15 @@ test("selection: click, toggle, range, select all, arrows, Enter opens", async (
   expect(await crumbs(page)).toEqual(["Home", "Documents"]);
 });
 
-test("view and size are remembered per folder", async ({ page }) => {
+test("view and size are remembered per folder; new folders use the default view", async ({ page }) => {
   await page.getByRole("button", { name: "List view" }).click();
   await tile(page, "Documents").dblclick();
-  await expect(page.locator("#files")).toHaveClass(/\blist\b/); // new folder inherits last used
+  await expect(page.locator("#files")).toHaveClass(/\bgrid\b/); // default view from settings
   await page.getByRole("button", { name: "Compact view" }).click();
   await page.getByRole("button", { name: "Back" }).click();
   await expect(page.locator("#files")).toHaveClass(/\blist\b/); // Home kept its own
+  await page.getByRole("button", { name: "Forward" }).click();
+  await expect(page.locator("#files")).toHaveClass(/\bcompact\b/);
   await page.reload();
   await expect(page.locator("#files")).toHaveClass(/\blist\b/);
 });
