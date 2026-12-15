@@ -88,6 +88,7 @@ pub fn install(app: &tauri::App) -> tauri::Result<()> {
                 Some("CmdOrCtrl+Shift+Period"),
             )?,
             &item("info", "Show Info Panel", Some("CmdOrCtrl+I"))?,
+            &item("sidebar", "Show or Hide Sidebar", Some("CmdOrCtrl+Alt+S"))?,
             &sep()?,
             &item("refresh", "Refresh", Some("CmdOrCtrl+R"))?,
         ],

@@ -15,8 +15,10 @@ export const VIEWS: { v: View; label: string }[] = [
 
 function titlebarHtml(os: Os): string {
   return `<header class="titlebar" data-tauri-drag-region>
-    ${os === "mac" ? `<span class="lights" aria-hidden="true" data-tauri-drag-region><i></i><i></i><i></i></span>` : ""}
-    <div class="brand" data-tauri-drag-region><span class="logo" aria-hidden="true">M</span><span class="brand-name" data-tauri-drag-region>MoopsFiles</span></div>
+    <div class="tb-lead" data-tauri-drag-region>
+      ${os === "mac" ? `<span class="lights" aria-hidden="true" data-tauri-drag-region><i></i><i></i><i></i></span>` : ""}
+      <button class="btn side-btn" id="side-btn" aria-expanded="true" aria-controls="side" title="Hide sidebar" aria-label="Sidebar">${UI.sidebar}</button>
+    </div>
     <label class="search">${UI.search}<input id="q" type="search" placeholder="Search this folder" autocomplete="off" spellcheck="false" aria-label="Search this folder"></label>
     <button class="btn search-btn" id="search-btn" aria-label="Search">${UI.search}</button>
     <div class="seg" role="group" aria-label="View">${VIEWS.map(
@@ -30,12 +32,22 @@ function titlebarHtml(os: Os): string {
   </header>`;
 }
 
+/** Sidebar groups, in order. Each header opens and closes its group. */
+export const SIDE_GROUPS = ["places", "pins", "drives"] as const;
+export type SideGroup = (typeof SIDE_GROUPS)[number];
+
+const group = (id: SideGroup, label: string, body: string) =>
+  `<section class="grp" id="grp-${id}" data-grp="${id}">
+    <button type="button" class="grph" aria-expanded="true" aria-controls="grpb-${id}"><span>${label}</span>${UI.chev}</button>
+    <div class="grpb" id="grpb-${id}" role="group" aria-label="${label}"><div class="grpi">${body}</div></div>
+  </section>`;
+
 const frameHtml = (os: Os) =>
   titlebarHtml(os) +
-  `<nav class="card side" id="side" aria-label="Places">
-    <h2>Places</h2><div class="nav" id="places"></div><div class="nav" id="trash"></div>
-    <div class="sub" id="pins-h" hidden>Pinned</div><div class="nav" id="pins"></div>
-    <div class="sub">Drives</div><div class="nav" id="drives"></div>
+  `<nav class="card side" id="side" aria-label="Sidebar">
+    ${group("places", "Places", `<div class="nav" id="places"></div><div class="nav" id="trash"></div>`)}
+    ${group("pins", "Pinned", `<div class="nav" id="pins"></div>`)}
+    ${group("drives", "Drives", `<div class="nav" id="drives"></div>`)}
   </nav>
   <main class="card files-card">
     <div class="bar">
@@ -62,6 +74,10 @@ export interface Frame {
   root: HTMLElement;
   $: <T extends HTMLElement = HTMLElement>(sel: string) => T;
   toggleInfo: (force?: boolean) => void;
+  /** Collapse the sidebar to an icon rail (true) or open it (false); no argument flips it. Returns the new state. */
+  toggleSide: (collapse?: boolean) => boolean;
+  /** Open or close one sidebar group. */
+  setGroup: (id: SideGroup, open: boolean) => void;
 }
 
 export function mountFrame(root: HTMLElement, os: Os, tauri: boolean): Frame {
@@ -76,9 +92,21 @@ export function mountFrame(root: HTMLElement, os: Os, tauri: boolean): Frame {
     infoBtn.setAttribute("aria-expanded", String(open));
   };
   infoBtn.addEventListener("click", () => toggleInfo());
+  const sideBtn = $("#side-btn");
+  const toggleSide = (collapse?: boolean) => {
+    const min = root.classList.toggle("side-min", collapse);
+    sideBtn.setAttribute("aria-expanded", String(!min));
+    sideBtn.title = min ? "Show sidebar" : "Hide sidebar";
+    return min;
+  };
+  const setGroup = (id: SideGroup, open: boolean) => {
+    const g = $(`#grp-${id}`);
+    g.classList.toggle("closed", !open);
+    g.querySelector(".grph")!.setAttribute("aria-expanded", String(open));
+  };
   $("#search-btn").addEventListener("click", () => {
     if (root.classList.toggle("searching")) $<HTMLInputElement>("#q").focus();
   });
   if (os !== "mac") bindWinctl(root);
-  return { root, $, toggleInfo };
+  return { root, $, toggleInfo, toggleSide, setGroup };
 }

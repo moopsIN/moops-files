@@ -14,7 +14,9 @@ h1, h2, p, ul, dl, dd { margin: 0; }
 /* ---------- layout ---------- */
 .app {
   height: 100%; display: grid; gap: 10px; padding: 0 10px 10px;
-  grid-template-columns: 240px minmax(0, 1fr) 260px;
+  --side: 240px;
+  grid-template-columns: var(--side) minmax(0, 1fr) 260px;
+  transition: grid-template-columns 0.24s ease;
   grid-template-rows: 60px minmax(0, 1fr);
   grid-template-areas: "top top top" "side main info";
 }
@@ -59,13 +61,12 @@ h1, h2, p, ul, dl, dd { margin: 0; }
 .lights i { width: 13px; height: 13px; border: 1.5px solid var(--line); border-radius: 50%; background: #ff8fab; }
 .lights i:nth-child(2) { background: #ffd166; } .lights i:nth-child(3) { background: #7bdcb5; }
 .tauri .lights { visibility: hidden; } /* real traffic lights sit here */
-.brand { display: flex; align-items: center; gap: 10px; font-size: 22px; font-weight: 800; letter-spacing: -0.03em; line-height: 1; flex: none; }
-.logo {
-  width: 34px; height: 34px; display: grid; place-items: center; font-size: 17px; font-weight: 800; color: var(--on);
-  border: var(--bw) solid var(--line); border-radius: calc(var(--r) * 0.6); background: var(--acc);
-  box-shadow: var(--ds) var(--ds) 0 var(--sh); transition: transform 0.35s var(--spring);
+/* Left end of the title bar sits over the sidebar: traffic lights (macOS) and the sidebar button.
+   Its width follows the sidebar so the search lines up with the files card. */
+.tb-lead {
+  display: flex; align-items: center; gap: 12px; flex: none;
+  width: calc(var(--side) - 6px); min-width: max-content; transition: width 0.24s ease;
 }
-.brand:hover .logo { transform: rotate(-12deg) scale(1.08); }
 .search {
   flex: 1 1 180px; display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 12px;
   border: var(--bw) solid var(--hair); border-radius: calc(var(--r) * 0.7); background: var(--soft);
@@ -95,8 +96,46 @@ input[type="range"]:hover::-webkit-slider-thumb { transform: scale(1.15); }
 .winctl .close:hover { background: #ff6b6b; color: var(--on); }
 
 /* ---------- sidebar ---------- */
-.side { overflow: auto; padding: 14px 10px; }
-.side h2 { padding-left: 8px; }
+.side { overflow: hidden auto; overscroll-behavior: contain; padding: 12px 10px; }
+/* Thin, quiet scrollbar that only shows its thumb while the pointer is over the sidebar. */
+.side::-webkit-scrollbar { width: 10px; }
+.side::-webkit-scrollbar-track { background: transparent; }
+.side::-webkit-scrollbar-thumb { background: transparent; border: 3px solid transparent; border-radius: 10px; background-clip: padding-box; }
+.side:hover::-webkit-scrollbar-thumb { background-color: color-mix(in srgb, var(--mute) 45%, transparent); }
+.side::-webkit-scrollbar-thumb:hover { background-color: var(--mute); }
+
+/* Groups: a header that opens and closes its list */
+.grp[hidden] { display: none; }
+.grp + .grp { margin-top: 8px; }
+.grph {
+  display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 30px; padding: 0 8px;
+  border: 0; border-radius: 8px; background: none; color: var(--mute); font-size: 13px; font-weight: 700; text-align: left; cursor: pointer;
+  white-space: nowrap; transition: background 0.15s, color 0.15s;
+}
+.grph:hover { background: var(--tint); color: var(--ink); }
+.grph .chev { width: 14px; height: 14px; flex: none; stroke-width: 3; transition: transform 0.22s var(--spring); }
+.grp.closed .grph .chev { transform: rotate(-90deg); }
+.grpb { display: grid; grid-template-rows: 1fr; transition: grid-template-rows 0.22s ease, opacity 0.18s ease, visibility 0s; }
+.grp.closed .grpb { grid-template-rows: 0fr; opacity: 0; visibility: hidden; transition: grid-template-rows 0.22s ease, opacity 0.14s ease, visibility 0s 0.22s; }
+/* Room for the hover nudge and the hard shadow of the current place while clipped. */
+.grpi { min-height: 0; overflow: hidden; padding: 2px 4px 4px 0; }
+
+/* Collapsed sidebar: an icon rail (wide windows; narrow windows already get one) */
+.side-btn svg { width: 20px; height: 20px; }
+.btn.side-btn[aria-expanded] { background: var(--field); color: var(--ink); transform: none; box-shadow: var(--ds) var(--ds) 0 var(--sh); }
+.btn.side-btn:hover { background: var(--tint); }
+@media (min-width: 900px) {
+  .app.side-min { --side: 64px; }
+  .side-min .side { padding: 12px 8px; }
+  .side-min .grph { display: none; }
+  .side-min .grp + .grp { margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--hair); }
+  .side-min .grp.closed .grpb { grid-template-rows: 1fr; opacity: 1; visibility: visible; }
+  .side-min .grpi { padding-right: 2px; }
+  .side-min .nav button { justify-content: center; padding: 0; gap: 0; }
+  .side-min .nav button:hover { transform: none; }
+  .side-min .nav button span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .side-min .nav em { display: none; }
+}
 .nav { display: flex; flex-direction: column; gap: 2px; }
 .nav button {
   display: flex; align-items: center; gap: 10px; width: 100%; min-height: 40px; padding: 0 8px;
@@ -364,7 +403,7 @@ dt { color: var(--mute); } dd { font-weight: 600; text-align: right; overflow-wr
 /* ---------- responsive: window widths (docs/design.md) ---------- */
 /* 900–1199: info column becomes a popover toggled from the toolbar */
 @media (max-width: 1199px) {
-  .app { grid-template-columns: 240px minmax(0, 1fr); grid-template-areas: "top top" "side main"; }
+  .app { grid-template-columns: var(--side) minmax(0, 1fr); grid-template-areas: "top top" "side main"; }
   .info-btn { display: inline-flex; }
   .info { position: fixed; z-index: 40; top: 64px; right: 10px; bottom: 10px; width: 280px; display: none; }
   .info-open .info { display: flex; animation: slide 0.26s var(--spring); }
@@ -375,18 +414,21 @@ dt { color: var(--mute); } dd { font-weight: 600; text-align: right; overflow-wr
 
 /* 700–899: sidebar collapses to icons, expands on hover */
 @media (max-width: 899px) {
-  .app { grid-template-columns: 64px minmax(0, 1fr); }
+  .app { --side: 64px; grid-template-columns: var(--side) minmax(0, 1fr); }
   .side { position: relative; z-index: 30; width: 64px; padding: 14px 8px; transition: width 0.2s var(--spring); }
-  .side h2, .side .sub, .side em, .side .nav span { opacity: 0; transition: opacity 0.12s; }
+  .side .grph, .side em, .side .nav span { opacity: 0; transition: opacity 0.12s; }
   .side:hover, .side:focus-within { width: 220px; }
-  .side:hover h2, .side:hover .sub, .side:hover em, .side:hover .nav span,
-  .side:focus-within h2, .side:focus-within .sub, .side:focus-within em, .side:focus-within .nav span { opacity: 1; }
+  .side:hover .grph, .side:hover em, .side:hover .nav span,
+  .side:focus-within .grph, .side:focus-within em, .side:focus-within .nav span { opacity: 1; }
+  /* The rail always shows every place; groups only open and close in wider windows. */
+  .side .grp.closed .grpb { grid-template-rows: 1fr; opacity: 1; visibility: visible; }
+  .side .grph { pointer-events: none; }
+  .side .grph .chev, .side-btn { display: none; }
   .sizer { display: none; }
 }
 
 /* 640–699: search collapses to an icon */
 @media (max-width: 699px) {
-  .brand-name { display: none; }
   .search { display: none; }
   .search-btn { display: inline-flex; }
   .searching .search { display: flex; position: absolute; left: 76px; right: 10px; top: 10px; z-index: 50; }

@@ -205,6 +205,8 @@ export const UI = {
   min: ui('<path d="M6 12h12"/>'),
   max: ui('<rect x="6" y="6" width="12" height="12" rx="1.5"/>'),
   close: ui('<path d="M7 7l10 10M17 7 7 17"/>'),
+  sidebar: ui('<rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M9.5 4v16M5.5 8.5h1.5M5.5 12h1.5"/>'),
+  chev: ui('<path d="m7 10 5 5 5-5"/>', ' class="chev"'),
   eye: ui('<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>', ' stroke-width="2.2"'),
 };
 

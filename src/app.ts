@@ -18,7 +18,7 @@ import { moops } from "./ui/mascot";
 import { closeMenu, isMenuOpen, openMenu, type MenuEntry } from "./ui/contextmenu";
 import { showProgress, type ProgressCard } from "./ui/progress";
 import { createVirtualWindow, type VirtualWindow } from "./ui/virtual";
-import type { Frame, View } from "./ui/shell";
+import { SIDE_GROUPS, type Frame, type SideGroup, type View } from "./ui/shell";
 import type { ToastOptions } from "./ui/toast";
 
 const PLACE_EMBLEMS: Record<string, Emblem> = {
@@ -214,12 +214,33 @@ export function startApp(frame: Frame, os: Os, toast: Toast, store: SettingsStor
       `<button data-go="${esc(pp)}" data-pin="${esc(pp)}" class="${S.path === pp ? "on" : ""}" title="${esc(pp)}">${folderIcon("var(--acc)")}<span>${esc(baseName(pp))}</span></button>`,
     ).join("");
     $("#pins").innerHTML = pinHtml;
-    $("#pins-h").hidden = !pins.length;
+    $("#grp-pins").hidden = !pins.length;
     $("#trash").innerHTML = `<button data-trash class="${inTrash() ? "on" : ""}" title="Trash">${binIcon}<span>Trash</span></button>`;
     $("#drives").innerHTML = p.drives.map((d) =>
       `<button data-go="${esc(d.path)}" class="${S.path === d.path ? "on" : ""}" title="${esc(d.path)}">${driveIcon(d.removable ? "usb" : d.network ? "network" : "main")}<span>${esc(d.name)}</span><em>${esc(formatSize(d.available))}</em></button>`,
     ).join("");
+    $("#side .grp:not(.closed) .nav button.on")?.scrollIntoView({ block: "nearest" });
   }
+
+  // ---------- sidebar: collapse to a rail, open/close groups (kept in settings) ----------
+  function toggleSidebar() { store.update({ sidebarCollapsed: frame.toggleSide() }); }
+  function toggleGroup(id: SideGroup) {
+    const closed = new Set(store.get().closedGroups);
+    const open = closed.has(id);
+    if (open) closed.delete(id); else closed.add(id);
+    frame.setGroup(id, open);
+    store.update({ closedGroups: SIDE_GROUPS.filter((g) => closed.has(g)) });
+  }
+  {
+    const st = store.get();
+    frame.toggleSide(st.sidebarCollapsed);
+    for (const g of SIDE_GROUPS) frame.setGroup(g, !st.closedGroups.includes(g));
+  }
+  $("#side-btn").addEventListener("click", toggleSidebar);
+  $("#side").addEventListener("click", (e) => {
+    const h = (e.target as Element).closest<HTMLElement>(".grph");
+    if (h) toggleGroup(h.closest<HTMLElement>(".grp")!.dataset.grp as SideGroup);
+  });
 
   function renderBar() {
     const home = S.places?.home ?? "";
@@ -494,6 +515,7 @@ export function startApp(frame: Frame, os: Os, toast: Toast, store: SettingsStor
     const k = e.key.toLowerCase();
     const run = (f: () => void) => { e.preventDefault(); f(); };
     if (mod && k === "i") return run(() => frame.toggleInfo());
+    if (mod && e.altKey && e.code === "KeyS") return run(toggleSidebar);
     if (mod && k === "l") return run(editPath);
     if (mod && k === "f") return run(() => { root.classList.add("searching"); $<HTMLInputElement>("#q").focus(); });
     if (mod && k === "r") return run(() => void reload());
@@ -979,6 +1001,7 @@ export function startApp(frame: Frame, os: Os, toast: Toast, store: SettingsStor
       smaller: () => setSize(S.size - 8),
       hidden: toggleHidden,
       info: () => frame.toggleInfo(),
+      sidebar: toggleSidebar,
       refresh: () => void reload(),
       back: goBack,
       forward: goFwd,
