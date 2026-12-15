@@ -204,6 +204,22 @@ dt { color: var(--mute); } dd { font-weight: 600; text-align: right; overflow-wr
 @keyframes spin { to { transform: rotate(1turn); } }
 @media (prefers-reduced-motion: reduce) { .loading::before { border-top-color: var(--hair); background: var(--acc); } }
 
+/* ---------- clipboard & recent actions (right column) ---------- */
+.info > .actc { flex: 1; min-height: 0; overflow: auto; }
+.actc .h2b { margin-top: 14px; }
+.clipline { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.clipname { font-weight: 600; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.clipbtns { display: flex; align-items: center; gap: 8px; flex: none; }
+.btn.sm { min-height: 30px; padding: 0 10px; font-size: 13px; }
+.linkbtn { border: 0; background: none; padding: 2px 0; font-size: 13px; font-weight: 700; color: var(--ink); text-decoration: underline 2px var(--acc); text-underline-offset: 3px; cursor: pointer; }
+.linkbtn:hover { color: var(--acc); }
+.log { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.log li { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: baseline; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--hair); font-size: 13px; animation: pop 0.35s var(--spring); }
+.log li:last-child { border-bottom: 0; }
+.log .lt { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.log .lw { color: var(--mute); font-size: 12px; }
+.log li.undone .lt { text-decoration: line-through; color: var(--mute); }
+
 /* ---------- nano animations (docs/design.md → Motion) ---------- */
 .it.sel .ic { animation: jelly 0.4s var(--spring); }
 @keyframes jelly { 30% { transform: scale(1.12, 0.9); } 60% { transform: scale(0.95, 1.06); } }

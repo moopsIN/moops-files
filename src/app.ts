@@ -506,6 +506,7 @@ export function startApp(frame: Frame, os: Os, toast: Toast, store: SettingsStor
     if ((mod && k === "backspace") || (!mod && k === "delete")) return run(() => void trashSel());
     if (k === "f2") return run(startRename);
     if (mod && e.altKey && e.code === "KeyC") return run(() => void copyPaths());
+    if (mod && !e.shiftKey && k === "z") return run(undoLatest);
     if (mod && e.altKey && e.code === "KeyT") return run(() => void openTerminal());
     if (e.key === "ContextMenu" || (e.shiftKey && k === "f10")) return run(menuFromKeyboard);
     if (mod && k === "c") return run(() => setClip("copy"));
@@ -553,6 +554,7 @@ export function startApp(frame: Frame, os: Os, toast: Toast, store: SettingsStor
     refresh(false);
     toast(`${mode === "cut" ? "Cut" : "Copied"} ${label(paths)}`);
     moops(mode === "cut" ? "cut" : "copy");
+    renderActivity();
     const st2 = $("#st2");
     st2.classList.remove("bump");
     void st2.offsetWidth; // restart the nudge animation
@@ -597,6 +599,7 @@ export function startApp(frame: Frame, os: Os, toast: Toast, store: SettingsStor
     await reload([out]);
     toast(`Created “${baseName(out)}”`);
     moops("compress");
+    record(`Compressed ${label(paths)}`, () => api.trash([out]).then(() => {}));
   }
 
   async function extractSel() {
@@ -611,6 +614,7 @@ export function startApp(frame: Frame, os: Os, toast: Toast, store: SettingsStor
     await reload(made);
     toast(made.length === 1 ? `Extracted to “${baseName(made[0])}”` : `Extracted ${made.length} archives`);
     moops("extract");
+    record(`Extracted ${label(archives.map((a) => a.path))}`, () => api.trash(made).then(() => {}));
   }
 
   /** What to paste: files another app copied win; our own cut/copy decides copy vs move. */
@@ -635,6 +639,16 @@ export function startApp(frame: Frame, os: Os, toast: Toast, store: SettingsStor
     await reload(out);
     toast(`${mode === "cut" ? "Moved" : "Pasted"} ${label(out)}`);
     moops("paste");
+    if (mode === "cut") {
+      // Undo a move: put each item back in the folder it came from.
+      const back = out.map((p, i) => [p, parentPath(paths[i], S.os) ?? S.path] as const);
+      record(`Moved ${label(out)}`, async () => {
+        for (const [p, dir] of back) await api.transfer(++opId, [p], dir, "move");
+      });
+    } else {
+      record(`Pasted ${label(out)}`, () => api.trash(out).then(() => {}));
+    }
+    renderActivity();
   }
 
   async function copyPaths() {
@@ -662,7 +676,11 @@ export function startApp(frame: Frame, os: Os, toast: Toast, store: SettingsStor
     const paths = selected();
     if (!paths.length) return;
     const out = await runTransfer(paths, S.path, "copy");
-    if (out) { await reload(out); moops("create"); }
+    if (out) {
+      await reload(out);
+      moops("create");
+      record(`Duplicated ${label(paths)}`, () => api.trash(out).then(() => {}));
+    }
   }
 
   async function newItem(kind: "dir" | "doc") {
@@ -674,6 +692,7 @@ export function startApp(frame: Frame, os: Os, toast: Toast, store: SettingsStor
       $<HTMLInputElement>("#q").value = "";
       await reload([p]);
       moops("create");
+      record(`Created “${baseName(p)}”`, () => api.trash([p]).then(() => {}));
       startRename();
     } catch (e) {
       fail(e);
@@ -708,6 +727,8 @@ export function startApp(frame: Frame, os: Os, toast: Toast, store: SettingsStor
           if (clip) clip.paths = clip.paths.map((p) => (p === entry.path ? np : p));
           setTP(movePaths({ tags, pins }, [[entry.path, np]]));
           moops("rename");
+          const oldName = entry.name;
+          record(`Renamed “${oldName}” to “${baseName(np)}”`, () => api.rename(np, oldName).then(() => {}));
           await reload([np]);
         } catch (e) {
           fail(e);
@@ -740,6 +761,7 @@ export function startApp(frame: Frame, os: Os, toast: Toast, store: SettingsStor
       const items = await api.trash(paths);
       await reload();
       moops("trash");
+      record(`Moved ${label(paths)} to Trash`, () => api.restore(items));
       toast(`Moved ${label(paths)} to Trash`, {
         undo: () => {
           api.restore(items).then(() => { moops("undo"); return reload(items.map((i) => i.original)); }, fail);
@@ -766,6 +788,7 @@ export function startApp(frame: Frame, os: Os, toast: Toast, store: SettingsStor
       await api.deletePermanently(paths);
       setTP(forgetPaths({ tags, pins }, paths));
       moops("purge");
+      record(`Deleted ${label(paths)} forever`);
       toast(`Deleted ${label(paths)}`);
     } catch (e) {
       fail(e);
@@ -808,6 +831,66 @@ export function startApp(frame: Frame, os: Os, toast: Toast, store: SettingsStor
     const target = selected()[0] ?? S.path;
     await api.openTerminal(target).then((app) => toast(`Opened ${app === "open" ? "Terminal" : app.replace(/\.exe$/, "")} here`), fail);
   }
+
+  // ---------- clipboard & recent actions panel ----------
+  interface LogEntry { id: number; text: string; at: number; undo?: () => Promise<void>; undone?: boolean }
+  const activity: LogEntry[] = [];
+  let logId = 0;
+  const MAX_LOG = 6;
+
+  /** Remember an action for the Recent actions list; `undo` makes it undoable (session only). */
+  function record(text: string, undo?: () => Promise<void>) {
+    activity.unshift({ id: ++logId, text, at: Date.now(), undo });
+    activity.length = Math.min(activity.length, MAX_LOG);
+    renderActivity();
+  }
+
+  async function undoEntry(id: number) {
+    const e = activity.find((x) => x.id === id);
+    if (!e?.undo || e.undone) return;
+    try {
+      await e.undo();
+      e.undone = true;
+      moops("undo");
+      toast(`Undid: ${e.text}`);
+    } catch (err) {
+      fail(err);
+    }
+    await reload();
+    renderActivity();
+  }
+  const undoLatest = () => { const e = activity.find((x) => x.undo && !x.undone); if (e) void undoEntry(e.id); };
+
+  const ago = (t: number) => {
+    const s = Math.round((Date.now() - t) / 1000);
+    return s < 45 ? "just now" : s < 3600 ? `${Math.round(s / 60)}m` : `${Math.round(s / 3600)}h`;
+  };
+
+  function renderActivity() {
+    const c = root.querySelector<HTMLElement>("#actc");
+    if (!c) return;
+    const clipText = clip ? `${clip.paths.length === 1 ? baseName(clip.paths[0]) : `${clip.paths.length} items`}` : "";
+    c.innerHTML = `
+      <h2>Clipboard${clip ? `<span class="pill">${clip.mode === "cut" ? "Cut" : "Copied"}</span>` : ""}</h2>
+      ${clip
+        ? `<div class="clipline"><span class="clipname"></span><span class="clipbtns"><button type="button" class="btn sm" data-act-paste style="--b:var(--p4)" ${S.error || inTrash() ? "disabled" : ""}>Paste here</button><button type="button" class="linkbtn" data-act-clear>Clear</button></span></div>`
+        : `<p class="mut">Nothing cut or copied yet.</p>`}
+      <h2 class="h2b">Recent actions</h2>
+      ${activity.length
+        ? `<ul class="log">${activity.map((e) => `<li class="${e.undone ? "undone" : ""}"><span class="lt"></span><span class="lw">${ago(e.at)}</span>${e.undo && !e.undone ? `<button type="button" class="linkbtn" data-undo="${e.id}">Undo</button>` : ""}</li>`).join("")}</ul>`
+        : `<p class="mut">Things you do here show up with Undo where possible.</p>`}`;
+    const name = c.querySelector(".clipname");
+    if (name) name.textContent = clipText;
+    c.querySelectorAll<HTMLElement>(".log .lt").forEach((el, i) => { el.textContent = el.title = activity[i].text; });
+  }
+  root.querySelector("#actc")?.addEventListener("click", (e) => {
+    const t = e.target as HTMLElement;
+    if (t.closest("[data-act-paste]")) void paste();
+    if (t.closest("[data-act-clear]")) { clip = null; refresh(false); renderActivity(); }
+    const u = t.closest<HTMLElement>("[data-undo]");
+    if (u) void undoEntry(Number(u.dataset.undo));
+  });
+  setInterval(() => { if (activity.length) renderActivity(); }, 30_000);
 
   // ---------- Trash ----------
   /** macOS: Finder shows the Trash (it's privacy-protected). Windows/Linux: our own Trash view. */
@@ -1038,6 +1121,7 @@ export function startApp(frame: Frame, os: Os, toast: Toast, store: SettingsStor
 
   // ---------- start ----------
   S.hidden = store.get().showHidden;
+  renderActivity();
   api.places().then(
     async (p) => {
       S.places = p;

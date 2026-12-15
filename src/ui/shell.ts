@@ -54,6 +54,7 @@ const frameHtml = (os: Os) =>
   <aside class="info" id="info" aria-label="Details">
     <section class="card" id="selc"></section>
     <section class="card" id="storec"></section>
+    <section class="card actc" id="actc" aria-label="Clipboard and recent actions"></section>
     <section class="card moops" id="moops" aria-label="Moops"></section>
   </aside>`;
 
