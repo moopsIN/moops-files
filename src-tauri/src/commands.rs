@@ -223,6 +223,14 @@ pub async fn clipboard_write_text(text: String) -> AppResult<()> {
     blocking(move || crate::clip::write_text(text)).await
 }
 
+// ---------- Computer view ----------
+
+/// Eject the removable drive mounted at `path`.
+#[tauri::command]
+pub async fn eject_drive(path: String) -> AppResult<()> {
+    blocking(move || crate::eject::eject(&path)).await
+}
+
 // ---------- folder notes (SQLite) ----------
 
 use crate::notes::Notes;
