@@ -255,9 +255,13 @@ dt { color: var(--mute); } dd { font-weight: 600; text-align: right; overflow-wr
 .folded > h2 .pill { display: none; }
 .folded .csum { display: block; margin-left: auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; font-weight: 700; color: var(--ink); }
 .info > .card.folded > :not(h2) { display: none; }
-#storec.folded > :not(h2) { display: none; } /* beats the compact #storec rules below */
 #storec.folded { padding: 10px 16px; }
-#storec.folded > h2 { margin-bottom: 0; }
+#storec.folded > :not(h2):not(.mrow) { display: none; } /* beats the compact #storec rules below */
+#storec.folded > h2 { margin-bottom: 8px; }
+/* Folded Storage keeps a full-width usage bar with the percentage beside it. */
+#storec.folded > .mrow { display: flex; align-items: center; gap: 8px; }
+#storec.folded .meter { flex: 1; height: 12px; }
+#storec.folded .note { margin: 0; font-size: 12.5px; font-weight: 700; color: var(--ink); white-space: nowrap; }
 .info > .card.foldable:not(.folded) > h2 + * { animation: pop 0.25s var(--spring); }
 
 /* Short windows: a compact Storage card (user request 2026-12-15): smaller figure, one-line

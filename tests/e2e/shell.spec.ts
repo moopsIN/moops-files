@@ -158,26 +158,29 @@ test("short windows fold This folder and Storage to one line; a click opens them
   await page.setViewportSize({ width: 1000, height: 640 });
   const h = async (sel: string) => (await page.locator(sel).boundingBox())!.height;
   await expect.poll(() => h("#selc")).toBeLessThan(full.sel / 2);
-  await expect.poll(() => h("#storec")).toBeLessThan(full.stor / 2);
+  await expect.poll(() => h("#storec")).toBeLessThan(full.stor * 0.7);
   await expect(page.locator("#selc .csum")).toHaveText("Home");
   await expect(page.locator("#storec .csum")).toHaveText(/GB free$/);
-  await expect(page.locator("#storec .meter")).toBeHidden();
+  // Folded Storage keeps a full-width usage bar (user feedback: it must stay usable).
+  await expect(page.locator("#storec .meter")).toBeVisible();
+  expect((await page.locator("#storec .meter").boundingBox())!.width).toBeGreaterThan(100);
+  await expect(page.locator("#storec .big")).toBeHidden();
   const tog = page.getByRole("button", { name: "Storage details" });
   await expect(tog).toHaveAttribute("aria-expanded", "false");
 
   // Clicking the header opens a compact card: the percentage sits beside a thinner meter.
   await page.locator("#storec h2").click();
   await expect(tog).toHaveAttribute("aria-expanded", "true");
-  await expect(page.locator("#storec .meter")).toBeVisible();
+  await expect(page.locator("#storec .big")).toBeVisible();
   const meter = (await page.locator("#storec .meter").boundingBox())!;
   const note = (await page.locator("#storec .note").boundingBox())!;
   expect(Math.abs(note.y + note.height / 2 - (meter.y + meter.height / 2))).toBeLessThan(6);
   expect(await h("#storec")).toBeLessThan(full.stor);
   // It stays open as you move around, and the arrow button folds it again from the keyboard.
   await page.locator("#places button", { hasText: "Desktop" }).click();
-  await expect(page.locator("#storec .meter")).toBeVisible();
+  await expect(page.locator("#storec .big")).toBeVisible();
   await expect(page.locator("#selc .csum")).toHaveText("Desktop");
   await tog.focus();
   await page.keyboard.press("Enter");
-  await expect(page.locator("#storec .meter")).toBeHidden();
+  await expect(page.locator("#storec .big")).toBeHidden();
 });
