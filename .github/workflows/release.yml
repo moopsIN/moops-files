@@ -84,7 +84,11 @@ jobs:
           MOOPS_TIMING: exit
         run: |
           wrap=""; if [ "$RUNNER_OS" = "Linux" ]; then wrap="xvfb-run -a"; fi
-          out=$(timeout 120 $wrap "${{ matrix.bin }}" 2>&1 || true)
+          bin="${{ matrix.bin }}"
+          [ -f "$bin" ] || bin=$(find src-tauri/target -type f \( -name files-by-moops -o -name files-by-moops.exe \) -path '*release*' | head -1)
+          echo "Launching $bin"
+          # macOS has no `timeout`; perl's alarm works on every runner.
+          out=$(perl -e 'alarm 120; exec @ARGV' $wrap "$bin" 2>&1 || true)
           echo "$out"
           echo "$out" | grep -q "first folder on screen" || { echo "The app didn't reach its first folder"; exit 1; }
 

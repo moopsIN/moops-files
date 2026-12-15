@@ -64,9 +64,6 @@
       "nsis": {
         "installMode": "currentUser",
         "displayLanguageSelector": false
-      },
-      "wix": {
-        "language": "en-GB"
       }
     },
     "linux": {
