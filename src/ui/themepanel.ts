@@ -64,7 +64,7 @@ export function openThemePanel(o: ThemePanelOptions): void {
     return `
       <div class="pres">${PRESETS.map((p) => swatch(p, false)).join("")}${userThemes.map((p) => swatch(p, true)).join("")}</div>
       <div class="crow">Appearance <span class="chips">${(["auto", "light", "dark"] as Appearance[]).map((a) => chip("data-appearance", a, a[0].toUpperCase() + a.slice(1), st().appearance === a)).join("")}</span></div>
-      <label class="crow"><span>Glass background${glassOk ? "" : '<small class="mut"> · not available on Linux</small>'}</span><input type="checkbox" data-glass ${st().glass ? "checked" : ""} ${glassOk ? "" : "disabled"}></label>
+      <label class="crow"><span>Glass background${glassOk ? "" : '<small class="mut"> · not available on Linux</small>'}</span><input type="checkbox" role="switch" class="switch" data-glass ${st().glass ? "checked" : ""} ${glassOk ? "" : "disabled"}></label>
       <label class="crow">Background <input type="color" data-color="ground" value="${esc(t.ground)}"></label>
       <label class="crow">Accent <input type="color" data-color="accent" value="${esc(t.accent)}"></label>
       <label class="crow">Folders <input type="color" data-color="folder" value="${esc(t.folder)}"></label>
@@ -83,8 +83,8 @@ export function openThemePanel(o: ThemePanelOptions): void {
       <div class="srow"><span>Start in</span><span class="chips">${chip("data-start", "home", "Home", s.startFolder === "home")}${chip("data-start", "last", "Last folder", s.startFolder === "last")}${chip("data-start", "custom", "Choose…", s.startFolder === "custom")}</span></div>
       ${s.startFolder === "custom" && s.customFolder ? `<p class="mut path">${esc(s.customFolder)}</p>` : ""}
       <div class="srow"><span>Default view</span><span class="chips">${(["grid", "list", "compact"] as const).map((v) => chip("data-default-view", v, v[0].toUpperCase() + v.slice(1), s.defaultView === v)).join("")}</span></div>
-      <label class="srow"><span>Show hidden files</span><input type="checkbox" data-bool="showHidden" ${s.showHidden ? "checked" : ""}></label>
-      <label class="srow"><span>Ask before moving to Trash</span><input type="checkbox" data-bool="confirmTrash" ${s.confirmTrash ? "checked" : ""}></label>
+      <label class="srow"><span>Show hidden files</span><input type="checkbox" role="switch" class="switch" data-bool="showHidden" ${s.showHidden ? "checked" : ""}></label>
+      <label class="srow"><span>Ask before moving to Trash</span><input type="checkbox" role="switch" class="switch" data-bool="confirmTrash" ${s.confirmTrash ? "checked" : ""}></label>
       <p class="mut">Deleting forever always asks first.</p>`;
   }
 
