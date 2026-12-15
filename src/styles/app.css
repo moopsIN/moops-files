@@ -222,6 +222,13 @@ dt { color: var(--mute); } dd { font-weight: 600; text-align: right; overflow-wr
 #st2.bump { display: inline-block; animation: jelly 0.4s var(--spring); }
 #st2:not(:empty) { color: var(--ink); font-weight: 600; }
 
+/* ---------- badges (v1: link, locked) ---------- */
+.ic .badge { position: absolute; left: -2px; bottom: -2px; width: max(14px, calc(var(--sz) * 0.24)); height: max(14px, calc(var(--sz) * 0.24)); pointer-events: none; }
+.ic .badge.b2 { left: auto; right: -2px; }
+.ic .badge svg { width: 100%; height: 100%; display: block; }
+.list .ic .badge, .compact .ic .badge { width: 12px; height: 12px; left: -3px; bottom: -3px; }
+.list .ic .badge.b2, .compact .ic .badge.b2 { left: auto; right: -3px; }
+
 /* ---------- big folders: windowed rendering (ui/virtual.ts) ---------- */
 .files.virtual { display: block; }
 .vspace { position: relative; }

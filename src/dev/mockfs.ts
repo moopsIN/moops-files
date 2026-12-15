@@ -48,7 +48,19 @@ const TREE: Node = dir({
       }, 0),
       Pictures: dir({ Holidays: dir({ "beach-01.jpg": f("img", 3.6 * MB), "hike.mp4": f("video", 210 * MB) }), "cat.jpg": f("img", 2.8 * MB) }),
       Music: dir({ "Lo-fi mix.mp3": f("audio", 96 * MB) }),
-      Projects: dir({ MoopsFiles: dir({ "Cargo.toml": f("code", KB), "README.md": f("doc", 4 * KB) }), "ideas.md": f("doc", 6 * KB) }),
+      Projects: dir({
+        MoopsFiles: dir({ "Cargo.toml": f("code", KB), "README.md": f("doc", 4 * KB) }),
+        "ideas.md": f("doc", 6 * KB),
+        // One of each kind, for looking at the icon set.
+        "Every kind": dir({
+          "photo.jpg": f("img", 2 * MB), "song.mp3": f("audio", 5 * MB), "clip.mp4": f("video", 40 * MB), "bundle.zip": f("zip", 9 * MB),
+          "main.rs": f("code", 6 * KB), "Budget.xlsx": f("sheet", 90 * KB), "CV.pdf": f("pdf", 200 * KB), "installer.dmg": f("disk", 300 * MB),
+          "notes.txt": f("doc", 3 * KB), "Pitch.key": f("slides", 12 * MB), "Archivo.ttf": f("font", 300 * KB), "chair.blend": f("model", 8 * MB),
+          "novel.epub": f("ebook", 2 * MB), "Tool.exe": f("app", 30 * MB), "cache.sqlite": f("database", 4 * MB), "server.pem": f("key", 2 * KB),
+          "trip.ics": f("calendar", 2 * KB), "sam.vcf": f("contact", 1 * KB), "invoice.eml": f("email", 50 * KB), "index.html": f("web", 12 * KB),
+          "LICENSE": f("other", 1 * KB), Music: dir({}), Code: dir({}),
+        }),
+      }),
       Private: dir({}, 3), // listing it fails with permissionDenied
       "notes.txt": f("doc", 4 * KB, 2),
       ".zshrc": f("code", 2 * KB, 40),
@@ -59,6 +71,8 @@ const TREE: Node = dir({
 });
 
 const HIDDEN = new Set([`${HOME}/Library`]);
+const LINKS = new Set([`${HOME}/Desktop/Moodboard`]);
+const READONLY = new Set([`${HOME}/Documents/CV.pdf`]);
 const DENIED = new Set([`${HOME}/Private`]);
 
 function find(path: string): Node | undefined {
@@ -80,7 +94,7 @@ function listDir(path: string): Entry[] {
     const p = path === "/" ? `/${name}` : `${path}/${name}`;
     return {
       name, path: p, kind: c.kind, size: c.size ?? 0, modified: T0 - (c.age ?? 1) * DAY,
-      hidden: name.startsWith(".") || HIDDEN.has(p), isSymlink: false,
+      hidden: name.startsWith(".") || HIDDEN.has(p), isSymlink: LINKS.has(p), readonly: READONLY.has(p),
     };
   });
 }
@@ -224,8 +238,8 @@ declare global {
 }
 
 const drives: Drive[] = [
-  { name: "Main drive", path: "/", total: 512 * 1024 * MB, available: 200 * 1024 * MB, removable: false },
-  { name: "USB", path: "/Volumes/USB", total: 64 * 1024 * MB, available: 40 * 1024 * MB, removable: true },
+  { name: "Main drive", path: "/", total: 512 * 1024 * MB, available: 200 * 1024 * MB, removable: false, network: false },
+  { name: "USB", path: "/Volumes/USB", total: 64 * 1024 * MB, available: 40 * 1024 * MB, removable: true, network: false },
 ];
 
 export function installMockFs(): void {

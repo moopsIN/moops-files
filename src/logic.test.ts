@@ -6,7 +6,7 @@ import {
 } from "./logic";
 
 const e = (name: string, kind: Kind = "doc", size = 0, modified = 0, hidden = false): Entry =>
-  ({ name, path: `/h/${name}`, kind, size, modified, hidden, isSymlink: false });
+  ({ name, path: `/h/${name}`, kind, size, modified, hidden, isSymlink: false, readonly: false });
 const names = (l: Entry[]) => l.map((x) => x.name);
 
 describe("sortEntries", () => {

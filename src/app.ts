@@ -12,7 +12,7 @@ import { labelFor, revealLabel } from "./keys";
 import { forgetPaths, getFolderView, movePaths, setFolderView, setTag, TAG_COLORS, togglePin, type Tags } from "./prefs";
 import type { SettingsStore } from "./settings";
 import { openThemePanel } from "./ui/themepanel";
-import { binIcon, driveIcon, esc, fileIcon, folderIcon, KINDS } from "./ui/icons";
+import { BADGES, binIcon, driveIcon, esc, type Emblem, fileIcon, folderIcon, KINDS } from "./ui/icons";
 import { confirmDialog } from "./ui/confirm";
 import { closeMenu, isMenuOpen, openMenu, type MenuEntry } from "./ui/contextmenu";
 import { showProgress, type ProgressCard } from "./ui/progress";
@@ -20,6 +20,9 @@ import { createVirtualWindow, type VirtualWindow } from "./ui/virtual";
 import type { Frame, View } from "./ui/shell";
 import type { ToastOptions } from "./ui/toast";
 
+const PLACE_EMBLEMS: Record<string, Emblem> = {
+  home: "home", desktop: "desktop", documents: "documents", downloads: "downloads", pictures: "pictures", music: "music",
+};
 const PLACE_FILLS: Record<string, string> = {
   home: "var(--p1)", desktop: "var(--p2)", documents: "var(--p3)", downloads: "var(--p4)", pictures: "var(--p5)", music: "var(--p1)",
 };
@@ -74,7 +77,7 @@ export function startApp(frame: Frame, os: Os, toast: Toast, store: SettingsStor
     trashOrigin.clear();
     return items.map((t) => {
       trashOrigin.set(t.id, t.original);
-      return { name: t.name, path: t.id, kind: t.kind, size: t.size, modified: t.deleted, hidden: false, isSymlink: false };
+      return { name: t.name, path: t.id, kind: t.kind, size: t.size, modified: t.deleted, hidden: false, isSymlink: false, readonly: false };
     });
   }
   const parentOf = (p: string) => (p === TRASH ? null : parentPath(p, S.os));
@@ -200,7 +203,7 @@ export function startApp(frame: Frame, os: Os, toast: Toast, store: SettingsStor
     const p = S.places;
     if (!p) return;
     $("#places").innerHTML = p.places.map((pl) =>
-      `<button data-go="${esc(pl.path)}" class="${S.path === pl.path ? "on" : ""}" title="${esc(pl.path)}">${folderIcon(PLACE_FILLS[pl.id] ?? "var(--p2)")}<span>${esc(pl.label)}</span></button>`,
+      `<button data-go="${esc(pl.path)}" class="${S.path === pl.path ? "on" : ""}" title="${esc(pl.path)}">${folderIcon(PLACE_FILLS[pl.id] ?? "var(--p2)", PLACE_EMBLEMS[pl.id])}<span>${esc(pl.label)}</span></button>`,
     ).join("");
     const pinHtml = pins.map((pp) =>
       `<button data-go="${esc(pp)}" data-pin="${esc(pp)}" class="${S.path === pp ? "on" : ""}" title="${esc(pp)}">${folderIcon("var(--acc)")}<span>${esc(baseName(pp))}</span></button>`,
@@ -209,7 +212,7 @@ export function startApp(frame: Frame, os: Os, toast: Toast, store: SettingsStor
     $("#pins-h").hidden = !pins.length;
     $("#trash").innerHTML = `<button data-trash class="${inTrash() ? "on" : ""}" title="Trash">${binIcon}<span>Trash</span></button>`;
     $("#drives").innerHTML = p.drives.map((d) =>
-      `<button data-go="${esc(d.path)}" class="${S.path === d.path ? "on" : ""}" title="${esc(d.path)}">${driveIcon}<span>${esc(d.name)}</span><em>${esc(formatSize(d.available))}</em></button>`,
+      `<button data-go="${esc(d.path)}" class="${S.path === d.path ? "on" : ""}" title="${esc(d.path)}">${driveIcon(d.removable ? "usb" : d.network ? "network" : "main")}<span>${esc(d.name)}</span><em>${esc(formatSize(d.available))}</em></button>`,
     ).join("");
   }
 
@@ -227,9 +230,31 @@ export function startApp(frame: Frame, os: Os, toast: Toast, store: SettingsStor
     root.querySelectorAll<HTMLElement>("[data-view]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.view === S.view)));
   }
 
+  /** Icon size in px for the current view, to pick the simplified drawings when small. */
+  const iconPx = () => (S.view === "grid" ? S.size : S.view === "list" ? S.size * 0.4 : S.size * 0.34);
+
+  /** Special folders get a symbol on the lid. */
+  function emblemFor(e: Entry): Emblem | undefined {
+    if (e.kind !== "dir") return undefined;
+    const place = S.places?.places.find((p) => p.path === e.path)?.id;
+    if (place && place in PLACE_EMBLEMS) return PLACE_EMBLEMS[place];
+    if (pins.includes(e.path)) return "pinned";
+    if (e.readonly) return "locked";
+    const n = e.name.toLowerCase();
+    if (n === "movies" || n === "videos") return "videos";
+    if (["projects", "developer", "code", "src", "repos", "git"].includes(n)) return "code";
+    if (["icloud drive", "onedrive", "dropbox", "google drive"].includes(n) || e.path.includes("com~apple~CloudDocs")) return "cloud";
+    return undefined;
+  }
+
+  const iconFor = (e: Entry) => (e.kind === "dir" ? folderIcon("var(--fold)", emblemFor(e)) : fileIcon(e.kind, iconPx() < 30));
+  const badgesFor = (e: Entry) =>
+    (e.isSymlink ? `<i class="badge" title="Shortcut">${BADGES.link}</i>` : "") +
+    (e.readonly && e.kind !== "dir" ? `<i class="badge b2" title="Read-only">${BADGES.locked}</i>` : "");
+
   const itemHtml = (e: Entry, i: number) =>
     `<div class="it${S.sel.set.has(e.path) ? " sel" : ""}${e.hidden ? " hid" : ""}${clip?.mode === "cut" && clip.paths.includes(e.path) ? " cut" : ""}${fresh.has(e.path) ? " fresh" : ""}" data-p="${esc(e.path)}" style="--i:${Math.min(i, 30)}">` +
-    `<span class="hd"><span class="ic">${fileIcon(e.kind)}</span><span class="nm">${esc(e.name)}</span></span>` +
+    `<span class="hd"><span class="ic">${iconFor(e)}${badgesFor(e)}</span><span class="nm">${esc(e.name)}</span></span>` +
     `<span class="k">${KINDS[e.kind].label}</span><span class="sz">${e.kind === "dir" ? "—" : formatSize(e.size)}</span><span class="dt">${formatDate(e.modified)}</span>${tags[e.path] ? `<i class="tag" style="background:${esc(tags[e.path])}"></i>` : ""}</div>`;
 
   function renderFiles(enter: boolean) {
@@ -305,9 +330,9 @@ export function startApp(frame: Frame, os: Os, toast: Toast, store: SettingsStor
         <dl>${row("Kind", KINDS[e.kind].label)}${row("Size", e.kind === "dir" ? "—" : formatSize(e.size))}${row("Deleted", formatDate(e.modified))}${row("From", trashOrigin.get(e.path) ?? "—")}</dl>`;
     } else if (sel.length === 1) {
       const e = sel[0];
-      c.innerHTML = `<h2>Selection</h2><div class="prev"><span class="ic">${fileIcon(e.kind)}</span></div>
+      c.innerHTML = `<h2>Selection</h2><div class="prev"><span class="ic">${e.kind === "dir" ? folderIcon("var(--fold)", emblemFor(e)) : fileIcon(e.kind)}</span></div>
         <div class="ttl">${esc(e.name)}</div>
-        <dl>${row("Kind", KINDS[e.kind].label + (e.isSymlink ? " (link)" : ""))}${row("Size", e.kind === "dir" ? "…" : formatSize(e.size))}${row("Modified", formatDate(e.modified))}</dl>`;
+        <dl>${row("Kind", KINDS[e.kind].label + (e.isSymlink ? " (link)" : "") + (e.readonly ? " · read-only" : ""))}${row("Size", e.kind === "dir" ? "…" : formatSize(e.size))}${row("Modified", formatDate(e.modified))}</dl>`;
       if (e.kind === "dir") {
         api.countItems(e.path).then(
           (n) => { if (token === infoToken) c.querySelectorAll("dd")[1].textContent = `${n} ${n === 1 ? "item" : "items"}`; },
@@ -327,7 +352,8 @@ export function startApp(frame: Frame, os: Os, toast: Toast, store: SettingsStor
     } else {
       const name = crumbs(S.path, S.places?.home ?? "", S.os).at(-1)?.label ?? S.path;
       const files = S.visible.filter((e) => e.kind !== "dir");
-      c.innerHTML = `<h2>This folder</h2><div class="prev"><span class="ic">${folderIcon()}</span></div>
+      const placeId = S.places?.places.find((p) => p.path === S.path)?.id;
+      c.innerHTML = `<h2>This folder</h2><div class="prev"><span class="ic">${folderIcon("var(--fold)", placeId ? PLACE_EMBLEMS[placeId] : undefined)}</span></div>
         <div class="ttl">${esc(name)}</div>
         <dl>${row("Items", String(S.visible.length))}${row("Files size", formatSize(files.reduce((a, e) => a + e.size, 0)))}${row("Where", S.path)}</dl>`;
     }
