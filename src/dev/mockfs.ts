@@ -310,6 +310,7 @@ export function installMockFs(): void {
       case "plugin:dialog|open":
       case "plugin:dialog|save":
         return nextDialog.shift() ?? null;
+      case "mark_ready":
       case "watch_dir":
       case "cancel_op":
         return null;

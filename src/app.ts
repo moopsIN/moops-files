@@ -814,9 +814,11 @@ export function startApp(frame: Frame, os: Os, toast: Toast, store: SettingsStor
       S.places = p;
       const st = store.get();
       const first = st.startFolder === "last" ? st.lastFolder : st.startFolder === "custom" ? st.customFolder : null;
-      if (first && (await navigate(first, "none"))) return;
+      const ready = () => requestAnimationFrame(() => void api.markReady().catch(() => {}));
+      if (first && (await navigate(first, "none"))) return ready();
       if (first) toast("Your start folder is gone, so MoopsFiles opened Home");
       await navigate(p.home, "none");
+      ready();
     },
     (e) => toast(`Couldn’t read your places: ${asAppError(e).message}`),
   );

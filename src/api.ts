@@ -68,6 +68,7 @@ export const api = {
   },
   pickExportPath: (name: string) =>
     saveDialog({ title: "Export theme", defaultPath: `${name}.moopstheme.json`, filters: [{ name: "MoopsFiles theme", extensions: ["json"] }] }),
+  markReady: () => invoke<void>("mark_ready"),
   pickFolder: async () => {
     const p = await openDialog({ title: "Choose start folder", directory: true, multiple: false });
     return typeof p === "string" ? p : null;

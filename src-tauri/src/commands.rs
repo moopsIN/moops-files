@@ -264,3 +264,26 @@ pub async fn import_theme(app: AppHandle, path: String) -> AppResult<Theme> {
 pub async fn export_theme(theme: Theme, path: String) -> AppResult<()> {
     blocking(move || settings::export_theme(&theme, &PathBuf::from(path))).await
 }
+
+// ---------- Phase 6: startup timing ----------
+
+/// Process start, for measuring cold start. Set in lib.rs `run()`.
+pub static STARTED: std::sync::OnceLock<std::time::Instant> = std::sync::OnceLock::new();
+
+/// Called by the UI once the first folder is on screen. With MOOPS_TIMING set, prints the time
+/// since launch to stderr; MOOPS_TIMING=exit also quits (for scripted measurements).
+#[tauri::command]
+pub fn mark_ready(app: AppHandle) {
+    let Ok(mode) = std::env::var("MOOPS_TIMING") else {
+        return;
+    };
+    if let Some(t) = STARTED.get() {
+        eprintln!(
+            "moopsfiles: first folder on screen after {} ms",
+            t.elapsed().as_millis()
+        );
+    }
+    if mode == "exit" {
+        app.exit(0);
+    }
+}

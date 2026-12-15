@@ -15,6 +15,7 @@ pub const APP_NAME: &str = "MoopsFiles";
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    let _ = commands::STARTED.set(std::time::Instant::now());
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
@@ -45,6 +46,7 @@ pub fn run() {
             commands::delete_theme,
             commands::import_theme,
             commands::export_theme,
+            commands::mark_ready,
         ])
         .manage(commands::Ops::default())
         .manage(watcher::FolderWatcher::default())
