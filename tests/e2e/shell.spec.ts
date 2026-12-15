@@ -153,6 +153,9 @@ test("short windows fold This folder and Storage to one line; a click opens them
   await page.goto("/");
   await expect(page.locator("#storec .meter")).toBeVisible();
   const full = { sel: (await page.locator("#selc").boundingBox())!.height, stor: (await page.locator("#storec").boundingBox())!.height };
+  // In the full card the usage bar spans the card (it once collapsed to a sliver: class clash).
+  const cardW = (await page.locator("#storec").boundingBox())!.width;
+  expect((await page.locator("#storec .meter").boundingBox())!.width).toBeGreaterThan(cardW * 0.8);
   await expect(page.locator("#storec .ctog")).toBeHidden();
 
   await page.setViewportSize({ width: 1000, height: 640 });
