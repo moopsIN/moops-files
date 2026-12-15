@@ -34,6 +34,13 @@ Its style is half neo-brutalist and half minimal: pastel bento cards, crisp outl
 ## Features
 
 - **Views:** Grid, List and Compact, with an icon size slider. Each folder remembers its own view. Sort by name, date, size or kind, ascending or descending.
+- **Tabs and windows:**
+  - Folder tabs on the files card: reorder them by dragging, open folders in new tabs, and they reopen next time.
+  - Open more windows with ⌘N / Ctrl+N.
+- **Thumbnails:** images and videos show as photo cards. You can switch them off in quick settings.
+- **Drag and drop:**
+  - Drag files in from, or out to, Finder, Explorer, Linux file managers, the desktop and other windows.
+  - Like Finder and Explorer, a drop on the same drive moves and a drop on another drive copies; hold ⌥/Ctrl to copy.
 - **File operations:**
   - Open, Open with…, cut, copy and paste (works with Finder and Explorer too), duplicate, rename, new folder and new file.
   - Move to Trash or delete forever, with Undo (⌘Z / Ctrl+Z).
@@ -43,7 +50,7 @@ Its style is half neo-brutalist and half minimal: pastel bento cards, crisp outl
   - A sidebar with places, pinned folders and drives, which collapses to icons; its groups open and close.
   - A clickable path bar, search in the current folder, back, forward and up.
   - A **Computer / This PC** view of every drive, with Eject for removable drives.
-- **Info column:** details for the folder or selection, storage with a usage bar, and **Folder notes**: a short note per folder that saves as you type.
+- **Info column:** how many files and folders the folder or selection holds (sizes for files), storage with a usage bar, and **Folder notes**: a short note per folder that saves as you type.
 - **Themes:** six pastel presets, light and dark mode, your own colours, corners and shadow. Themes can be saved, shared and imported.
 - **Settings page:**
   - Start folder, defaults, single or double click, date and size formats, hidden files and file extensions.
@@ -75,6 +82,10 @@ Its style is half neo-brutalist and half minimal: pastel bento cards, crisp outl
 | Show hidden files | ⇧⌘. | Ctrl+Shift+. |
 | Open in Terminal | ⌥⌘T | Ctrl+Alt+T |
 | Sidebar / Info panel | ⌥⌘S / ⌘I | Ctrl+Alt+S / Ctrl+I |
+| New tab / Close tab | ⌘T / ⌘W | Ctrl+T / Ctrl+W |
+| Next / previous tab | ⌃Tab / ⌃⇧Tab | Ctrl+Tab / Ctrl+Shift+Tab |
+| New window | ⌘N | Ctrl+N |
+| Move copied files here | ⌥⌘V | (paste after Cut) |
 | Settings | ⌘, | Ctrl+, |
 
 The full list is in Settings → Shortcuts.

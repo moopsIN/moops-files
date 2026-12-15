@@ -1,6 +1,6 @@
 [package]
 name = "moopsfiles"
-version = "1.0.0"
+version = "1.1.0"
 description = "A simple, colourful, cross-platform file manager"
 authors = ["Files by Moops contributors"]
 edition = "2024"

@@ -1,5 +1,24 @@
 # Changelog
 
+## 1.1.0
+
+### New
+- **Tabs.** They rise from the top of the files card, and each tab keeps its own folder and history.
+  - New tab: ⌘T / Ctrl+T. Close: ⌘W / Ctrl+W. Next and previous: Ctrl+Tab and Ctrl+Shift+Tab.
+  - Drag tabs to reorder them.
+  - Open a folder in a new tab with a middle-click, ⌘/Ctrl + double-click, or right-click → Open in New Tab.
+  - Tabs come back next time; you can turn that off in Settings.
+- **New Window** (⌘N / Ctrl+N, or right-click a folder → Open in New Window). Settings stay in sync between windows.
+- **Drag and drop.**
+  - Drag files out to Finder, Explorer, Linux file managers, the desktop, other apps or another Files by Moops window.
+  - Drop files in from anywhere: onto folders, drives, sidebar places, the path bar or a tab.
+  - Like Finder and Explorer, a drop on the same drive moves and a drop on another drive copies. Hold ⌥ (macOS) or Ctrl (Windows, Linux) to copy, or ⌘ / Shift to move. Undo works.
+- **Thumbnails** for images and videos in Grid and Compact views, drawn as photo cards (videos get a play button). Switch them off in quick settings or in Settings.
+- **Cut and paste with other file managers.** Files cut in Explorer, GNOME Files or Dolphin move when pasted here, and the reverse works too. On macOS, ⌥⌘V moves files you copied, as in Finder.
+
+### Changed
+- The info column shows how many files and folders a folder or drive holds, instead of a size. Only files show a size.
+
 ## 1.0.0
 
 The first release of **Files by Moops**, a friendly, colourful file manager for macOS, Windows and Linux.
