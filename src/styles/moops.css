@@ -8,7 +8,7 @@
 @media (min-width: 1200px) and (min-height: 720px) {
   .moops:not([hidden]) { display: flex; }
 }
-.info #storec { flex: 1; }
+.info #storec { flex: none; }
 :root.no-moops .moops { display: none !important; }
 .mo-btn { border: 0; background: none; padding: 0; width: 128px; height: 132px; cursor: pointer; border-radius: 50%; }
 .mo-btn:focus-visible { outline: 3px solid var(--acc); outline-offset: 2px; }
