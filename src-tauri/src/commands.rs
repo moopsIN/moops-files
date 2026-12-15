@@ -223,6 +223,25 @@ pub async fn clipboard_write_text(text: String) -> AppResult<()> {
     blocking(move || crate::clip::write_text(text)).await
 }
 
+// ---------- thumbnails (Phase 9) ----------
+
+/// A thumbnail file for an image or video (cached in the app's cache folder), or none.
+#[tauri::command]
+pub async fn thumbnail(app: AppHandle, path: String) -> AppResult<Option<String>> {
+    let cache = app
+        .path()
+        .app_cache_dir()
+        .map_err(|e| AppError::new(ErrorKind::Io, format!("No cache folder: {e}")))?
+        .join("thumbs");
+    blocking(move || {
+        Ok(
+            crate::thumbs::thumbnail(&PathBuf::from(path), crate::thumbs::PX, &cache)
+                .map(|p| p.to_string_lossy().into_owned()),
+        )
+    })
+    .await
+}
+
 // ---------- Computer view ----------
 
 /// Eject the removable drive mounted at `path`.

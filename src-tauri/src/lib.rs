@@ -12,6 +12,7 @@ mod ops;
 mod places;
 mod settings;
 mod terminal;
+mod thumbs;
 mod trash_view;
 mod watcher;
 mod window;
@@ -78,6 +79,7 @@ pub fn run() {
             commands::notes_count,
             commands::notes_clear,
             commands::eject_drive,
+            commands::thumbnail,
             commands::open_with_mode,
             commands::apps_for,
             commands::open_with,
