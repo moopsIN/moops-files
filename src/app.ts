@@ -14,6 +14,7 @@ import { labelFor } from "./keys";
 import { forgetPaths, getFolderView, movePaths, setFolderView, setTag, TAG_COLORS, togglePin, type Tags } from "./prefs";
 import type { SettingsStore } from "./settings";
 import { closeThemePanel, openThemePanel } from "./ui/themepanel";
+import { applyTheme } from "./theme";
 import { mountSettingsPage } from "./ui/settingspage";
 import { BADGES, binIcon, computerIcon, driveIcon, ejectGlyph, esc, type Emblem, fileIcon, folderIcon, KINDS, UI } from "./ui/icons";
 import { confirmDialog } from "./ui/confirm";
@@ -143,8 +144,9 @@ export function startApp(frame: Frame, os: Os, toast: Toast, store: SettingsStor
     freshTab = -1;
     $("#filescard").setAttribute("aria-labelledby", `tab-${tabs[activeTab]?.id}`);
   }
-  /** Remember the open tabs for next time (Settings → General → Reopen tabs). */
-  const saveTabs = () => store.update({ openTabs: tabs.map((t) => t.path), activeTab });
+  /** Remember the open tabs for next time (Settings → General → Reopen tabs); the main window only. */
+  let secondWindow = false;
+  const saveTabs = () => { if (!secondWindow) store.update({ openTabs: tabs.map((t) => t.path), activeTab }); };
   /** Put the visible state back into the active tab before leaving it. */
   function stashTab() {
     const t = tabs[activeTab];
@@ -450,6 +452,104 @@ export function startApp(frame: Frame, os: Os, toast: Toast, store: SettingsStor
   const badgesFor = (e: Entry) =>
     (e.isSymlink ? `<i class="badge" title="Shortcut">${BADGES.link}</i>` : "") +
     (e.readonly && e.kind !== "dir" ? `<i class="badge b2" title="Read-only">${BADGES.locked}</i>` : "");
+
+  // ---------- drag and drop (Phase 9) ----------
+  // Out: pressing on items and moving starts a real OS drag, so files can land anywhere —
+  // Finder/Explorer, the desktop, other apps, another Files by Moops window, or this one.
+  let pressed: { x: number; y: number; path: string } | null = null;
+  files.addEventListener("pointerdown", (e) => {
+    const it = (e.target as Element).closest<HTMLElement>(".it");
+    // Not from the Trash or the Computer view (dragging a whole drive somewhere would copy all of it).
+    pressed = e.button === 0 && it && !renaming && !special() && !(e.target as Element).closest("input, [data-eject]")
+      ? { x: e.clientX, y: e.clientY, path: it.dataset.p! }
+      : null;
+  });
+  files.addEventListener("pointerup", () => { pressed = null; });
+  files.addEventListener("pointermove", (e) => {
+    if (!pressed || !(e.buttons & 1) || Math.hypot(e.clientX - pressed.x, e.clientY - pressed.y) < 6) return;
+    const { path } = pressed;
+    pressed = null;
+    if (!S.sel.set.has(path)) { S.sel = { set: new Set([path]), anchor: path }; syncSelection(); }
+    void api.startDrag(selected()).catch(() => {});
+  });
+
+  // In: where would a drop land? A folder tile, a drive card, a sidebar place, a path crumb, a tab,
+  // or the open folder itself.
+  let dropEl: Element | null = null;
+  function dropTargetAt(x: number, y: number): { path: string; el: Element } | null {
+    if (settings.isOpen()) return null;
+    const hit = document.elementFromPoint(x, y);
+    if (!hit) return null;
+    const tab = hit.closest<HTMLElement>("#ftabs .ftab");
+    if (tab) {
+      const t = tabs.find((tb) => tb.id === Number(tab.dataset.tab));
+      return t && t.path !== TRASH && t.path !== COMPUTER ? { path: t.path, el: tab } : null;
+    }
+    const go = hit.closest<HTMLElement>("#side [data-go], #crumbs [data-go]");
+    if (go) return go.dataset.go === COMPUTER ? null : { path: go.dataset.go!, el: go };
+    const it = hit.closest<HTMLElement>("#files .it");
+    const entry = it && byPath.get(it.dataset.p!);
+    if (it && entry && entry.kind === "dir" && !inTrash()) return { path: entry.path, el: it };
+    if (hit.closest(".files-card") && !special() && !S.error) return { path: S.path, el: files };
+    return null;
+  }
+  function showDropTarget(el: Element | null) {
+    if (dropEl === el) return;
+    dropEl?.classList.remove("droptarget");
+    dropEl = el;
+    el?.classList.add("droptarget");
+  }
+  void api.onDragDrop((d) => {
+    if (d.type === "leave") return showDropTarget(null);
+    const target = dropTargetAt(d.x, d.y);
+    if (d.type !== "drop") return showDropTarget(target?.el ?? null);
+    showDropTarget(null);
+    if (target && d.paths.length) void dropInto(d.paths, target.path);
+  }).catch(() => {});
+
+  const sameDrive = async (a: string, b: string) => {
+    const [x, y] = await Promise.all([api.storage(a).catch(() => null), api.storage(b).catch(() => null)]);
+    return !!x && !!y && x.path === y.path;
+  };
+  /** Drop rule (like Finder/Explorer): same drive moves, another drive copies.
+   *  ⌥ (macOS) / Ctrl (Windows, Linux) forces a copy; ⌘ (macOS) / Shift (Windows, Linux) forces a move. */
+  async function dropMode(paths: string[], dest: string): Promise<TransferMode> {
+    const m = await api.modifierKeys().catch(() => ({ alt: false, ctrl: false, meta: false, shift: false }));
+    if (S.os === "mac" ? m.alt : m.ctrl) return "copy";
+    if (S.os === "mac" ? m.meta : m.shift) return "move";
+    return (await sameDrive(paths[0], dest)) ? "move" : "copy";
+  }
+  async function dropInto(all: string[], dest: string) {
+    const sep = S.os === "windows" ? "\\" : "/";
+    if (all.some((p) => dest === p || dest.startsWith(p.endsWith(sep) ? p : p + sep))) {
+      return void toast("A folder can’t go inside itself");
+    }
+    const paths = all.filter((p) => parentPath(p, S.os) !== dest); // already there: nothing to do
+    if (!paths.length) return;
+    const mode = await dropMode(paths, dest);
+    const out = await runTransfer(paths, dest, mode);
+    if (!out) return;
+    const where = dest === S.path ? "here" : `to “${tabLabel(dest)}”`;
+    if (mode === "move") {
+      setTP(movePaths({ tags, pins }, paths.map((p, i) => [p, out[i]] as [string, string])));
+      const back = out.map((p, i) => [p, parentPath(paths[i], S.os) ?? S.path] as const);
+      record(`Moved ${label(out)}`, async () => { for (const [p, dir] of back) await api.transfer(++opId, [p], dir, "move"); });
+    } else {
+      record(`Copied ${label(out)}`, () => api.trash(out).then(() => {}));
+    }
+    await reload(dest === S.path ? out : undefined);
+    toast(`${mode === "move" ? "Moved" : "Copied"} ${label(out)} ${where}`);
+    moops(mode === "move" ? "paste" : "copy");
+  }
+
+  // Settings changed in another window: take them (tabs stay per window), without saving again.
+  void api.onSettingsChanged((next) => {
+    store.adopt(next);
+    tags = next.tags;
+    pins = next.pins;
+    applyTheme(next.theme, next.appearance);
+    applySettings(next);
+  }).catch(() => {});
 
   // ---------- thumbnails (Phase 9): previews for images and videos, fetched as they scroll into view ----------
   const thumbUrls = new Map<string, string | null>(); // "path|size|modified" → URL, or null when there's none
@@ -902,6 +1002,7 @@ export function startApp(frame: Frame, os: Os, toast: Toast, store: SettingsStor
     if (mod && k === ",") return run(toggleSettings);
     if (!settings.isOpen()) {
       if (mod && !e.altKey && !e.shiftKey && k === "t") return run(() => newTab());
+      if (mod && !e.altKey && !e.shiftKey && k === "n") return run(() => void api.newWindow(special() ? undefined : S.path).catch(fail));
       if (mod && !e.altKey && !e.shiftKey && k === "w") return run(() => closeTab());
       if (e.ctrlKey && k === "tab") return run(() => cycleTab(e.shiftKey ? -1 : 1));
       if (e.metaKey && e.shiftKey && (e.code === "BracketRight" || e.code === "BracketLeft")) return run(() => cycleTab(e.code === "BracketRight" ? 1 : -1));
@@ -980,7 +1081,8 @@ export function startApp(frame: Frame, os: Os, toast: Toast, store: SettingsStor
     st2.classList.add("bump");
   }
 
-  let opId = 0;
+  // Operation ids are per window; start each window somewhere random so two windows never clash.
+  let opId = Math.floor(Math.random() * 2 ** 20) * 1000;
   const progressCards = new Map<number, ProgressCard>();
   void api.onProgress((p) => progressCards.get(p.id)?.update(p.done, p.total, p.name)).catch(() => {});
 
@@ -1434,6 +1536,7 @@ export function startApp(frame: Frame, os: Os, toast: Toast, store: SettingsStor
     const actions: Record<string, () => void> = {
       "open-trash": () => void openTrash(),
       "new-tab": () => newTab(),
+      "open-window": () => { const s = byPath.get(S.sel.anchor ?? ""); if (s?.kind === "dir") void api.newWindow(s.path).catch(fail); },
       "close-tab": () => closeTab(),
       "next-tab": () => cycleTab(1),
       "prev-tab": () => cycleTab(-1),
@@ -1541,7 +1644,7 @@ export function startApp(frame: Frame, os: Os, toast: Toast, store: SettingsStor
     // Keyed items; Settings → Right-click menu decides their order and which ones show.
     const items = new Map<string, MenuEntry[]>([
       ["open", [{ id: "open", label: "Open", shortcut: sc("open"), disabled: !one }]],
-      ["open-tab", folder ? [{ id: "open-tab", label: "Open in New Tab" }] : []],
+      ["open-tab", folder ? [{ id: "open-tab", label: "Open in New Tab" }, { id: "open-window", label: "Open in New Window" }] : []],
       ["open-with", [{ id: "open-with", label: "Open with…", disabled: !one || (sel[0]?.kind === "dir" && openWithMode === "list") }]],
       ["terminal", [{ id: "terminal", label: "Open in Terminal", shortcut: sc("terminal") }]],
       ["cut", [{ id: "cut", label: "Cut", shortcut: sc("cut") }]],
@@ -1631,6 +1734,15 @@ export function startApp(frame: Frame, os: Os, toast: Toast, store: SettingsStor
       const st = store.get();
       const first = st.startFolder === "last" ? st.lastFolder : st.startFolder === "custom" ? st.customFolder : null;
       const ready = () => requestAnimationFrame(() => void api.markReady().catch(() => {}));
+      // A second window (⌘N) opens one tab at the folder it was given and never touches saved tabs.
+      const q = new URLSearchParams(location.search);
+      if (q.has("w")) {
+        secondWindow = true;
+        tabs = [{ id: ++tabSeq, path: q.get("path") || p.home, back: [], fwd: [] }];
+        renderTabs();
+        if (!(await navigate(tabs[0].path, "none"))) await navigate(p.home, "none");
+        return ready();
+      }
       // Reopen last time's tabs (Settings → General → Reopen tabs), else one tab at the start folder.
       const saved = st.reopenTabs ? st.openTabs : [];
       if (saved.length) {

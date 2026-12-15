@@ -2,7 +2,7 @@
 // main.ts imports it only when running `vite` outside the Tauri window.
 import { emit } from "@tauri-apps/api/event";
 import { mockIPC } from "@tauri-apps/api/mocks";
-import type { AppError, Drive, Entry, Kind, Places, Settings, Theme, Trashed } from "../api";
+import type { AppError, DragDrop, Drive, Entry, Kind, Places, Settings, Theme, Trashed } from "../api";
 
 const HOME = "/Users/sample";
 const DAY = 86_400_000;
@@ -135,8 +135,8 @@ const trashStore = new Map<string, Node>([
   ["/Users/sample/Documents/old-draft.docx", { kind: "doc", size: 28 * KB, age: 3 }],
   ["/Users/sample/Pictures/blurry.jpg", { kind: "img", size: 1.8 * MB, age: 1 }],
 ]);
-const log: { opened: string[]; revealed: string[]; text: string[]; exported: string[]; saves: number; systemTrash: number; terminal: string[]; openWith: [string, string][]; ejected: string[] } =
-  { opened: [], revealed: [], text: [], exported: [], saves: 0, systemTrash: 0, terminal: [], openWith: [], ejected: [] };
+const log: { opened: string[]; revealed: string[]; text: string[]; exported: string[]; saves: number; systemTrash: number; terminal: string[]; openWith: [string, string][]; ejected: string[]; windows: string[]; dragged: string[][] } =
+  { opened: [], revealed: [], text: [], exported: [], saves: 0, systemTrash: 0, terminal: [], openWith: [], ejected: [], windows: [], dragged: [] };
 // Settings start as the app defaults; tests can preload them through localStorage "mock:settings".
 const MOCK_DEFAULTS: Settings = {
   version: 1, appearance: "auto", defaultView: "grid", defaultSize: 88, startFolder: "home", customFolder: null, lastFolder: null,
@@ -151,6 +151,13 @@ const MOCK_DEFAULTS: Settings = {
 let mockSettings: Settings = { ...MOCK_DEFAULTS, ...JSON.parse(localStorage.getItem("mock:settings") ?? "{}") };
 const userThemes = new Map<string, Theme>();
 let autostart = false;
+// Drag and drop: the app registers here; tests drop files with __mockfs.drop(…).
+const dropHandlers: ((e: DragDrop) => void)[] = [];
+let mods = { alt: false, ctrl: false, meta: false, shift: false };
+(window as unknown as { __mockDragDrop: unknown }).__mockDragDrop = (cb: (e: DragDrop) => void) => {
+  dropHandlers.push(cb);
+  return Promise.resolve(() => {});
+};
 // Folder notes, like the SQLite table on the Rust side (path → text).
 const notes = new Map<string, string>();
 function moveNotes(from: string, to: string) {
@@ -250,6 +257,8 @@ declare global {
       settings: () => Settings;
       notes: () => Record<string, string>;
       plugDrive: (d: Drive) => void;
+      drop: (e: DragDrop) => void;
+      setModifiers: (m: Partial<{ alt: boolean; ctrl: boolean; meta: boolean; shift: boolean }>) => void;
     };
   }
 }
@@ -322,6 +331,14 @@ export function installMockFs(): void {
         const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 120"><defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="hsl(${h} 70% 72%)"/><stop offset="1" stop-color="hsl(${(h + 40) % 360} 60% 52%)"/></linearGradient></defs><rect width="160" height="120" fill="url(#g)"/><circle cx="118" cy="34" r="14" fill="hsl(${(h + 180) % 360} 90% 85%)"/><path d="M0 120 L48 62 L78 92 L104 70 L160 120 Z" fill="hsl(${(h + 90) % 360} 35% 32%)"/></svg>`;
         return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
       }
+      case "new_window":
+        log.windows.push((args as { path: string | null }).path ?? "");
+        return null;
+      case "start_drag":
+        log.dragged.push((args as { paths: string[] }).paths);
+        return null;
+      case "modifier_keys":
+        return { ...mods };
       case "eject_drive": {
         const i = drives.findIndex((d) => d.path === a.path);
         if (i < 0 || !drives[i].removable) throw err("io", "Couldn’t eject that drive. Make sure nothing on it is open, then try again.");
@@ -491,5 +508,7 @@ export function installMockFs(): void {
     settings: () => mockSettings,
     notes: () => Object.fromEntries(notes),
     plugDrive: (d: Drive) => { drives.push(d); },
+    drop: (e: DragDrop) => { for (const h of dropHandlers) h(e); },
+    setModifiers: (m: Partial<typeof mods>) => { mods = { alt: false, ctrl: false, meta: false, shift: false, ...m }; },
   };
 }

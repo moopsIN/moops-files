@@ -1,6 +1,7 @@
 // The only place that calls Rust. Types mirror src-tauri/src/{fs_ops,places,error}.rs.
 import { convertFileSrc, invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
+import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { open as openDialog, save as saveDialog } from "@tauri-apps/plugin-dialog";
 
 export type Kind =
@@ -86,6 +87,23 @@ export const api = {
   pickSettingsExport: () =>
     saveDialog({ title: "Export settings", defaultPath: "Files by Moops settings.json", filters: [{ name: "Files by Moops settings", extensions: ["json"] }] }),
   ejectDrive: (path: string) => invoke<void>("eject_drive", { path }),
+  /** Another window (⌘N / Ctrl+N), optionally at `path`. */
+  newWindow: (path?: string) => invoke<void>("new_window", { path: path ?? null }),
+  /** Start an OS drag of these files (while the mouse button is down). */
+  startDrag: (paths: string[]) => invoke<void>("start_drag", { paths }),
+  /** Modifier keys held right now (drops: ⌥/Ctrl copy, ⌘/Shift move). */
+  modifierKeys: () => invoke<{ alt: boolean; ctrl: boolean; meta: boolean; shift: boolean }>("modifier_keys"),
+  /** Files dragged over / dropped on this window, from anywhere (other apps, other windows, this one). */
+  onDragDrop: (cb: (e: DragDrop) => void): Promise<UnlistenFn> => {
+    const mock = (window as unknown as { __mockDragDrop?: (cb: (e: DragDrop) => void) => Promise<UnlistenFn> }).__mockDragDrop;
+    if (mock) return mock(cb);
+    return getCurrentWebview().onDragDropEvent((e) => {
+      const p = e.payload as { type: DragDrop["type"]; paths?: string[]; position?: { x: number; y: number } };
+      cb({ type: p.type, paths: p.paths ?? [], x: (p.position?.x ?? 0) / devicePixelRatio, y: (p.position?.y ?? 0) / devicePixelRatio });
+    });
+  },
+  onSettingsChanged: (cb: (s: Settings) => void): Promise<UnlistenFn> =>
+    listen<Settings>("settings-changed", (e) => cb(e.payload)),
   /** A displayable URL for an image/video thumbnail (cached on disk), or null when there's none. */
   thumbnail: async (path: string): Promise<string | null> => {
     const p = await invoke<string | null>("thumbnail", { path });
@@ -196,6 +214,9 @@ export interface Settings {
 }
 
 export interface TerminalChoice { id: string; label: string }
+
+/** A drag over the window: positions are in CSS pixels. */
+export interface DragDrop { type: "enter" | "over" | "drop" | "leave"; paths: string[]; x: number; y: number }
 
 export interface TrashEntry {
   id: string;

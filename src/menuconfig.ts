@@ -9,7 +9,7 @@ export const DIVIDER = "-";
 export const MENU_ITEMS: Record<MenuName, { key: string; label: string; fixed?: boolean }[]> = {
   file: [
     { key: "open", label: "Open" },
-    { key: "open-tab", label: "Open in New Tab (folders)" },
+    { key: "open-tab", label: "Open in New Tab / Window (folders)" },
     { key: "open-with", label: "Open with…" },
     { key: "terminal", label: "Open in Terminal" },
     { key: "cut", label: "Cut" },
