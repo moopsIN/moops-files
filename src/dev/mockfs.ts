@@ -116,9 +116,12 @@ function validName(name: string): string {
   return n;
 }
 const clone = (n: Node): Node => ({ ...n, children: n.children && Object.fromEntries(Object.entries(n.children).map(([k, v]) => [k, clone(v)])) });
-const trashStore = new Map<string, Node>();
-const log: { opened: string[]; revealed: string[]; text: string[]; exported: string[]; saves: number } =
-  { opened: [], revealed: [], text: [], exported: [], saves: 0 };
+const trashStore = new Map<string, Node>([
+  ["/Users/sample/Documents/old-draft.docx", { kind: "doc", size: 28 * KB, age: 3 }],
+  ["/Users/sample/Pictures/blurry.jpg", { kind: "img", size: 1.8 * MB, age: 1 }],
+]);
+const log: { opened: string[]; revealed: string[]; text: string[]; exported: string[]; saves: number; systemTrash: number } =
+  { opened: [], revealed: [], text: [], exported: [], saves: 0, systemTrash: 0 };
 // Settings start as the app defaults; tests can preload them through localStorage "mock:settings".
 let mockSettings: Settings = JSON.parse(localStorage.getItem("mock:settings") ?? "null") ?? {
   version: 1, appearance: "auto", defaultView: "grid", defaultSize: 88, startFolder: "home", customFolder: null, lastFolder: null,
@@ -310,6 +313,24 @@ export function installMockFs(): void {
       case "plugin:dialog|open":
       case "plugin:dialog|save":
         return nextDialog.shift() ?? null;
+      case "trash_mode":
+        return new URLSearchParams(location.search).get("os") === "mac" || !new URLSearchParams(location.search).get("os") ? "native" : "integrated";
+      case "open_system_trash":
+        log.systemTrash++;
+        return null;
+      case "trash_list":
+        return [...trashStore.entries()].map(([orig, node]) => ({
+          id: `trash-id:${orig}`, name: nameOf(orig), original: orig, kind: node.kind, size: node.size ?? 0, deleted: T0,
+        }));
+      case "trash_restore":
+        restoreItems((args as { ids: string[] }).ids.map((id) => ({ original: id.replace(/^trash-id:/, ""), inTrash: null })));
+        return null;
+      case "trash_purge":
+        for (const id of (args as { ids: string[] }).ids) trashStore.delete(id.replace(/^trash-id:/, ""));
+        return null;
+      case "trash_empty":
+        trashStore.clear();
+        return null;
       case "mark_ready":
       case "watch_dir":
       case "cancel_op":

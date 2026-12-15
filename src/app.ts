@@ -1,5 +1,8 @@
 // App controller: state, rendering and input for browsing folders.
 import { api, asAppError, friendlyError, type AppError, type Entry, type Places, type TransferMode } from "./api";
+
+/** The Trash, shown as a virtual location on Windows/Linux. */
+const TRASH = "trash:";
 import {
   clickSelect, crumbs, emptySelection, filterEntries, formatDate, formatSize, moveSelection,
   parentPath, pruneSelection, selectAll, sortEntries, type Selection, type SortKey,
@@ -9,7 +12,7 @@ import { labelFor, revealLabel } from "./keys";
 import { forgetPaths, getFolderView, movePaths, setFolderView, setTag, TAG_COLORS, togglePin, type Tags } from "./prefs";
 import type { SettingsStore } from "./settings";
 import { openThemePanel } from "./ui/themepanel";
-import { driveIcon, esc, fileIcon, folderIcon, KINDS } from "./ui/icons";
+import { binIcon, driveIcon, esc, fileIcon, folderIcon, KINDS } from "./ui/icons";
 import { confirmDialog } from "./ui/confirm";
 import { closeMenu, isMenuOpen, openMenu, type MenuEntry } from "./ui/contextmenu";
 import { showProgress, type ProgressCard } from "./ui/progress";
@@ -59,6 +62,22 @@ export function startApp(frame: Frame, os: Os, toast: Toast, store: SettingsStor
   const fresh = new Set<string>(); // paths to animate in on the next render
   let renaming = false;
   let virt: VirtualWindow | null = null;
+  let trashMode: "native" | "integrated" = "integrated";
+  void api.trashMode().then((m) => { trashMode = m; }, () => {});
+  const trashOrigin = new Map<string, string>(); // trash item id -> original path
+  const inTrash = () => S.path === TRASH;
+
+  /** List a folder, or the Trash (as Entries keyed by trash id). */
+  async function listPath(path: string): Promise<Entry[]> {
+    if (path !== TRASH) return api.listDir(path);
+    const items = await api.trashList();
+    trashOrigin.clear();
+    return items.map((t) => {
+      trashOrigin.set(t.id, t.original);
+      return { name: t.name, path: t.id, kind: t.kind, size: t.size, modified: t.deleted, hidden: false, isSymlink: false };
+    });
+  }
+  const parentOf = (p: string) => (p === TRASH ? null : parentPath(p, S.os));
   let tags: Tags = store.get().tags;
   let pins: string[] = store.get().pins;
   /** Update tags/pins in memory and in the settings file. */
@@ -73,7 +92,7 @@ export function startApp(frame: Frame, os: Os, toast: Toast, store: SettingsStor
     // Slow folders (network, USB, huge): show that something is happening after a beat.
     const slow = setTimeout(() => showLoading(path), 250);
     try {
-      entries = await api.listDir(path);
+      entries = await listPath(path);
     } catch (e) {
       error = asAppError(e);
       if (error.kind === "notFound" || error.kind === "notADirectory" || error.kind === "invalidPath") {
@@ -105,15 +124,17 @@ export function startApp(frame: Frame, os: Os, toast: Toast, store: SettingsStor
     refresh(true);
     files.focus({ preventScroll: true });
     updateStorage();
-    void api.watch(path).catch(() => {}); // live updates are a bonus; browsing works without them
-    store.update({ lastFolder: path });
+    if (path !== TRASH) {
+      void api.watch(path).catch(() => {}); // live updates are a bonus; browsing works without them
+      store.update({ lastFolder: path });
+    }
     return true;
   }
 
   /** Re-list the current folder, keeping the selection, or selecting `select` if given. */
   async function reload(select?: string[]) {
     try {
-      S.entries = await api.listDir(S.path);
+      S.entries = await listPath(S.path);
       S.error = null;
     } catch (e) {
       const err = asAppError(e);
@@ -155,9 +176,10 @@ export function startApp(frame: Frame, os: Os, toast: Toast, store: SettingsStor
 
   const goBack = () => { const p = S.back.pop(); if (p) void navigate(p, "back"); };
   const goFwd = () => { const p = S.fwd.pop(); if (p) void navigate(p, "fwd"); };
-  const goUp = () => { const p = parentPath(S.path, S.os); if (p) void navigate(p); };
+  const goUp = () => { const p = parentOf(S.path); if (p) void navigate(p); };
 
   function open(e: Entry) {
+    if (inTrash()) return void toast("Put it back to open it");
     if (e.kind === "dir") void navigate(e.path);
     else api.open(e.path).catch((err) => toast(asAppError(err).message));
   }
@@ -185,6 +207,7 @@ export function startApp(frame: Frame, os: Os, toast: Toast, store: SettingsStor
     ).join("");
     $("#pins").innerHTML = pinHtml;
     $("#pins-h").hidden = !pins.length;
+    $("#trash").innerHTML = `<button data-trash class="${inTrash() ? "on" : ""}" title="Trash">${binIcon}<span>Trash</span></button>`;
     $("#drives").innerHTML = p.drives.map((d) =>
       `<button data-go="${esc(d.path)}" class="${S.path === d.path ? "on" : ""}" title="${esc(d.path)}">${driveIcon}<span>${esc(d.name)}</span><em>${esc(formatSize(d.available))}</em></button>`,
     ).join("");
@@ -192,12 +215,13 @@ export function startApp(frame: Frame, os: Os, toast: Toast, store: SettingsStor
 
   function renderBar() {
     const home = S.places?.home ?? "";
-    $("#crumbs").innerHTML = crumbs(S.path, home, S.os)
+    $("#crumbs").innerHTML = (inTrash() ? [{ label: "Trash", path: TRASH }] : crumbs(S.path, home, S.os))
       .map((c) => `<button class="crumb" data-go="${esc(c.path)}">${esc(c.label)}</button>`)
       .join('<span aria-hidden="true">/</span>');
     $<HTMLButtonElement>("#bk").disabled = !S.back.length;
     $<HTMLButtonElement>("#fw").disabled = !S.fwd.length;
-    $<HTMLButtonElement>("#up").disabled = !parentPath(S.path, S.os);
+    $<HTMLButtonElement>("#up").disabled = !parentOf(S.path);
+    $<HTMLButtonElement>("#newdir").disabled = inTrash();
     $<HTMLSelectElement>("#sort").value = S.sort;
     $("#hid").setAttribute("aria-pressed", String(S.hidden));
     root.querySelectorAll<HTMLElement>("[data-view]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.view === S.view)));
@@ -224,7 +248,9 @@ export function startApp(frame: Frame, os: Os, toast: Toast, store: SettingsStor
     } else if (!list.length) {
       files.innerHTML = S.q
         ? emptyHtml(`Nothing matches “${esc(S.q)}”`, "Try another word.")
-        : emptyHtml("This folder is empty", S.entries.length ? "Only hidden files here. Press the eye to show them." : "");
+        : inTrash()
+          ? emptyHtml("Trash is empty", "Things you delete land here until you empty it.")
+          : emptyHtml("This folder is empty", S.entries.length ? "Only hidden files here. Press the eye to show them." : "");
     } else {
       const cls = (k: SortKey) => (S.sort === k ? ` on${S.dir < 0 ? " desc" : ""}` : "");
       const head = S.view === "list"
@@ -251,7 +277,7 @@ export function startApp(frame: Frame, os: Os, toast: Toast, store: SettingsStor
     const hiddenCount = S.hidden ? 0 : S.entries.filter((e) => e.hidden).length;
     const n = S.visible.length;
     $("#st").textContent =
-      `${n} ${n === 1 ? "item" : "items"}` +
+      `${n} ${n === 1 ? "item" : "items"}${inTrash() ? " in Trash" : ""}` +
       (S.sel.set.size ? ` · ${S.sel.set.size} selected` : "") +
       (hiddenCount ? ` · ${hiddenCount} hidden` : "");
     $("#st2").textContent = S.q
@@ -272,7 +298,12 @@ export function startApp(frame: Frame, os: Os, toast: Toast, store: SettingsStor
     const token = ++infoToken;
     const sel = [...S.sel.set].map((p) => byPath.get(p)).filter((e): e is Entry => !!e);
     const row = (k: string, v: string) => `<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`;
-    if (sel.length === 1) {
+    if (inTrash() && sel.length === 1) {
+      const e = sel[0];
+      c.innerHTML = `<h2>In the Trash</h2><div class="prev"><span class="ic">${fileIcon(e.kind)}</span></div>
+        <div class="ttl">${esc(e.name)}</div>
+        <dl>${row("Kind", KINDS[e.kind].label)}${row("Size", e.kind === "dir" ? "—" : formatSize(e.size))}${row("Deleted", formatDate(e.modified))}${row("From", trashOrigin.get(e.path) ?? "—")}</dl>`;
+    } else if (sel.length === 1) {
       const e = sel[0];
       c.innerHTML = `<h2>Selection</h2><div class="prev"><span class="ic">${fileIcon(e.kind)}</span></div>
         <div class="ttl">${esc(e.name)}</div>
@@ -289,6 +320,10 @@ export function startApp(frame: Frame, os: Os, toast: Toast, store: SettingsStor
       c.innerHTML = `<h2>Selection</h2><div class="prev"><div class="stk">${sel.slice(0, 3).map((e, i) => `<span style="--k:${i}">${fileIcon(e.kind)}</span>`).join("")}</div></div>
         <div class="ttl">${sel.length} items selected</div>
         <dl>${row("Files size", formatSize(total))}${row("Folders", String(folders))}</dl>`;
+    } else if (inTrash()) {
+      c.innerHTML = `<h2>Trash</h2><div class="prev"><span class="ic">${binIcon}</span></div>
+        <div class="ttl">Trash</div>
+        <dl>${row("Items", String(S.visible.length))}${row("Files size", formatSize(S.visible.reduce((a, e) => a + e.size, 0)))}</dl>`;
     } else {
       const name = crumbs(S.path, S.places?.home ?? "", S.os).at(-1)?.label ?? S.path;
       const files = S.visible.filter((e) => e.kind !== "dir");
@@ -299,6 +334,7 @@ export function startApp(frame: Frame, os: Os, toast: Toast, store: SettingsStor
   }
 
   async function updateStorage() {
+    if (inTrash()) return; // keep showing the last drive
     const d = await api.storage(S.path).catch(() => null);
     const c = $("#storec");
     if (!d) { c.innerHTML = `<h2>Storage</h2><p class="mut">No drive information.</p>`; storagePath = ""; return; }
@@ -354,6 +390,7 @@ export function startApp(frame: Frame, os: Os, toast: Toast, store: SettingsStor
     const t = e.target as Element;
     const go = t.closest<HTMLElement>("[data-go]");
     if (go) { void navigate(go.dataset.go!); return; }
+    if (t.closest("[data-trash]")) { void openTrash(); return; }
     const view = t.closest<HTMLElement>("[data-view]");
     if (view) setView(view.dataset.view as View);
     const sortBtn = t.closest<HTMLElement>("[data-sort]");
@@ -481,6 +518,7 @@ export function startApp(frame: Frame, os: Os, toast: Toast, store: SettingsStor
   const fail = (e: unknown) => toast(friendlyError(asAppError(e)));
 
   function setClip(mode: ClipMode) {
+    if (inTrash()) return;
     const paths = selected();
     if (!paths.length) return;
     clip = { mode, paths };
@@ -522,7 +560,7 @@ export function startApp(frame: Frame, os: Os, toast: Toast, store: SettingsStor
   }
 
   async function paste() {
-    if (S.error) return;
+    if (S.error || inTrash()) return;
     const src = await clipboardSource();
     if (!src) return void toast("Nothing to paste");
     const { mode, paths } = src;
@@ -557,6 +595,7 @@ export function startApp(frame: Frame, os: Os, toast: Toast, store: SettingsStor
   }
 
   async function duplicate() {
+    if (inTrash()) return;
     const paths = selected();
     if (!paths.length) return;
     const out = await runTransfer(paths, S.path, "copy");
@@ -564,6 +603,7 @@ export function startApp(frame: Frame, os: Os, toast: Toast, store: SettingsStor
   }
 
   async function newItem(kind: "dir" | "doc") {
+    if (inTrash()) return;
     if (S.error) return;
     try {
       const p = kind === "dir" ? await api.createDir(S.path, "untitled folder") : await api.createFile(S.path, "untitled.txt");
@@ -577,6 +617,7 @@ export function startApp(frame: Frame, os: Os, toast: Toast, store: SettingsStor
   }
 
   function startRename() {
+    if (inTrash()) return;
     const path = S.sel.anchor && S.sel.set.size === 1 ? S.sel.anchor : null;
     const entry = path ? byPath.get(path) : null;
     const nm = path ? files.querySelector<HTMLElement>(`.it[data-p="${CSS.escape(path)}"] .nm`) : null;
@@ -622,6 +663,7 @@ export function startApp(frame: Frame, os: Os, toast: Toast, store: SettingsStor
   }
 
   async function trashSel() {
+    if (inTrash()) return purgeSel(); // already in the Trash: delete forever
     const paths = selected();
     if (!paths.length) return;
     if (store.get().confirmTrash) {
@@ -644,6 +686,7 @@ export function startApp(frame: Frame, os: Os, toast: Toast, store: SettingsStor
   }
 
   async function deleteForever() {
+    if (inTrash()) return purgeSel();
     const paths = selected();
     if (!paths.length) return;
     const ok = await confirmDialog({
@@ -671,12 +714,68 @@ export function startApp(frame: Frame, os: Os, toast: Toast, store: SettingsStor
   // Another app changed the open folder: refresh in place, keeping the selection.
   void api.onDirChanged((p) => { if (p === S.path && !renaming) void reload(); }).catch(() => {});
 
+  // ---------- Trash ----------
+  /** macOS: Finder shows the Trash (it's privacy-protected). Windows/Linux: our own Trash view. */
+  async function openTrash() {
+    if (trashMode === "native") {
+      await api.openSystemTrash().then(() => toast("Opened the Trash in Finder"), fail);
+    } else {
+      await navigate(TRASH);
+    }
+  }
+
+  async function putBack() {
+    const ids = selected();
+    if (!ids.length) return;
+    const originals = ids.map((id) => trashOrigin.get(id)).filter((p): p is string => !!p);
+    try {
+      await api.trashRestore(ids);
+      toast(`Put back ${label(originals.length ? originals : ids)}`);
+    } catch (e) {
+      fail(e);
+    }
+    await reload();
+  }
+
+  async function purgeSel() {
+    const ids = selected();
+    if (!ids.length) return;
+    const names = ids.map((id) => byPath.get(id)?.name ?? id);
+    const ok = await confirmDialog({
+      title: names.length === 1 ? `Delete “${names[0]}” forever?` : `Delete ${names.length} items forever?`,
+      body: "This can’t be undone.",
+      confirm: "Delete forever",
+      danger: true,
+    });
+    if (!ok) return;
+    await api.trashPurge(ids).then(() => toast(`Deleted ${names.length === 1 ? `“${names[0]}”` : `${names.length} items`}`), fail);
+    await reload();
+  }
+
+  async function emptyTrash() {
+    const n = S.entries.length;
+    if (!n) return;
+    const ok = await confirmDialog({
+      title: "Empty the Trash?",
+      body: `${n} ${n === 1 ? "item" : "items"} will be deleted forever. This can’t be undone.`,
+      confirm: "Empty Trash",
+      danger: true,
+    });
+    if (!ok) return;
+    await api.trashEmpty().then(() => toast("Trash emptied"), fail);
+    await reload();
+  }
+
   // ---------- actions (menu bar, right-click menu) ----------
   const placePath = (id: string) => S.places?.places.find((p) => p.id === id)?.path;
   function runAction(id: string) {
     const [name, arg] = id.split(":");
     const go = (p?: string) => { if (p) void navigate(p); };
     const actions: Record<string, () => void> = {
+      "open-trash": () => void openTrash(),
+      "put-back": () => void putBack(),
+      purge: () => void purgeSel(),
+      "empty-trash": () => void emptyTrash(),
       open: () => { const s = byPath.get(S.sel.anchor ?? ""); if (s) open(s); },
       reveal: () => void revealSel(),
       "reveal-folder": () => void api.reveal(S.path).catch(fail),
@@ -730,7 +829,23 @@ export function startApp(frame: Frame, os: Os, toast: Toast, store: SettingsStor
   document.addEventListener("paste", (e) => { if (notTyping(e)) { e.preventDefault(); void paste(); } });
 
   const sc = (id: string) => labelFor(id, S.os);
+  function trashItemMenu(): MenuEntry[] {
+    return [
+      { id: "put-back", label: "Put back" },
+      { id: "purge", label: "Delete forever…", shortcut: sc("trash"), danger: true },
+      { sep: true },
+      { id: "empty-trash", label: "Empty Trash…", danger: true, disabled: !S.entries.length },
+    ];
+  }
+  function trashMenu(): MenuEntry[] {
+    return [
+      { id: "empty-trash", label: "Empty Trash…", danger: true, disabled: !S.entries.length },
+      { id: "refresh", label: "Refresh", shortcut: sc("refresh") },
+    ];
+  }
+
   function fileMenu(): MenuEntry[] {
+    if (inTrash()) return trashItemMenu();
     const sel = S.visible.filter((x) => S.sel.set.has(x.path));
     const one = sel.length === 1;
     const folder = one && sel[0].kind === "dir";
@@ -760,6 +875,7 @@ export function startApp(frame: Frame, os: Os, toast: Toast, store: SettingsStor
     ];
   }
   function folderMenu(): MenuEntry[] {
+    if (inTrash()) return trashMenu();
     return [
       { id: "new-folder", label: "New folder", shortcut: sc("new-folder"), disabled: !!S.error },
       { id: "new-file", label: "New file", shortcut: sc("new-file"), disabled: !!S.error },

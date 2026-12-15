@@ -33,7 +33,7 @@ function titlebarHtml(os: Os): string {
 const frameHtml = (os: Os) =>
   titlebarHtml(os) +
   `<nav class="card side" id="side" aria-label="Places">
-    <h2>Places</h2><div class="nav" id="places"></div>
+    <h2>Places</h2><div class="nav" id="places"></div><div class="nav" id="trash"></div>
     <div class="sub" id="pins-h" hidden>Pinned</div><div class="nav" id="pins"></div>
     <div class="sub">Drives</div><div class="nav" id="drives"></div>
   </nav>

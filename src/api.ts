@@ -69,6 +69,14 @@ export const api = {
   pickExportPath: (name: string) =>
     saveDialog({ title: "Export theme", defaultPath: `${name}.moopstheme.json`, filters: [{ name: "MoopsFiles theme", extensions: ["json"] }] }),
   markReady: () => invoke<void>("mark_ready"),
+
+  // Trash button: macOS opens Finder ("native"); Windows/Linux list it in the app ("integrated")
+  trashMode: () => invoke<"native" | "integrated">("trash_mode"),
+  openSystemTrash: () => invoke<void>("open_system_trash"),
+  trashList: () => invoke<TrashEntry[]>("trash_list"),
+  trashRestore: (ids: string[]) => invoke<void>("trash_restore", { ids }),
+  trashPurge: (ids: string[]) => invoke<void>("trash_purge", { ids }),
+  trashEmpty: () => invoke<void>("trash_empty"),
   pickFolder: async () => {
     const p = await openDialog({ title: "Choose start folder", directory: true, multiple: false });
     return typeof p === "string" ? p : null;
@@ -120,4 +128,13 @@ export interface Settings {
   confirmTrash: boolean;
   tags: Record<string, string>;
   pins: string[];
+}
+
+export interface TrashEntry {
+  id: string;
+  name: string;
+  original: string;
+  kind: Kind;
+  size: number;
+  deleted: number; // unix ms
 }
