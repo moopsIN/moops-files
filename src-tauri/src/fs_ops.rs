@@ -20,33 +20,56 @@ pub enum Kind {
     Video,
     Sheet,
     Disk,
+    Slides,
+    Font,
+    Model,
+    Ebook,
+    App,
+    Database,
+    Key,
+    Calendar,
+    Contact,
+    Email,
+    Web,
     Other,
 }
 
 pub fn kind_for(name: &str, is_dir: bool) -> Kind {
-    if is_dir {
-        return Kind::Dir;
-    }
     let ext = match name.rsplit_once('.') {
         Some((base, ext)) if !base.is_empty() => ext.to_ascii_lowercase(),
-        _ => return Kind::Other,
+        _ => return if is_dir { Kind::Dir } else { Kind::Other },
     };
+    if is_dir {
+        // macOS app bundles are folders, but people think of them as apps.
+        return if ext == "app" { Kind::App } else { Kind::Dir };
+    }
     match ext.as_str() {
         "png" | "jpg" | "jpeg" | "gif" | "webp" | "svg" | "heic" | "bmp" | "tif" | "tiff"
-        | "ico" | "avif" | "psd" => Kind::Img,
-        "txt" | "md" | "rtf" | "doc" | "docx" | "odt" | "pages" | "tex" | "log" | "epub" => {
-            Kind::Doc
-        }
+        | "ico" | "avif" | "psd" | "raw" | "cr2" | "nef" => Kind::Img,
+        "txt" | "md" | "rtf" | "doc" | "docx" | "odt" | "pages" | "tex" | "log" => Kind::Doc,
         "pdf" => Kind::Pdf,
         "rs" | "ts" | "tsx" | "js" | "jsx" | "mjs" | "py" | "rb" | "go" | "java" | "kt"
         | "swift" | "c" | "h" | "cpp" | "hpp" | "cs" | "php" | "sh" | "zsh" | "bash" | "ps1"
-        | "html" | "css" | "scss" | "json" | "toml" | "yaml" | "yml" | "xml" | "sql" | "lua"
-        | "vue" | "svelte" => Kind::Code,
+        | "css" | "scss" | "json" | "toml" | "yaml" | "yml" | "xml" | "sql" | "lua" | "vue"
+        | "svelte" => Kind::Code,
         "zip" | "tar" | "gz" | "tgz" | "bz2" | "xz" | "7z" | "rar" | "zst" => Kind::Zip,
         "mp3" | "wav" | "flac" | "aac" | "m4a" | "ogg" | "opus" | "aiff" | "mid" => Kind::Audio,
         "mp4" | "mov" | "mkv" | "avi" | "webm" | "m4v" | "wmv" => Kind::Video,
         "xls" | "xlsx" | "csv" | "tsv" | "ods" | "numbers" => Kind::Sheet,
-        "dmg" | "iso" | "img" | "msi" | "exe" | "pkg" | "deb" | "rpm" | "appimage" => Kind::Disk,
+        "dmg" | "iso" | "img" | "vhd" | "vhdx" | "vmdk" => Kind::Disk,
+        "ppt" | "pptx" | "key" | "odp" => Kind::Slides,
+        "ttf" | "otf" | "woff" | "woff2" => Kind::Font,
+        "obj" | "fbx" | "stl" | "blend" | "glb" | "gltf" | "3mf" | "usdz" => Kind::Model,
+        "epub" | "mobi" | "azw3" => Kind::Ebook,
+        "app" | "exe" | "msi" | "pkg" | "deb" | "rpm" | "appimage" | "apk" | "bat" | "cmd" => {
+            Kind::App
+        }
+        "db" | "sqlite" | "sqlite3" | "mdb" | "accdb" => Kind::Database,
+        "pem" | "crt" | "cer" | "pub" | "p12" | "pfx" | "gpg" | "asc" => Kind::Key,
+        "ics" => Kind::Calendar,
+        "vcf" => Kind::Contact,
+        "eml" | "msg" | "mbox" => Kind::Email,
+        "html" | "htm" | "webloc" | "url" => Kind::Web,
         _ => Kind::Other,
     }
 }
@@ -63,6 +86,8 @@ pub struct Entry {
     pub modified: i64,
     pub hidden: bool,
     pub is_symlink: bool,
+    /// Can't be changed (read-only permissions) — shown as a lock badge.
+    pub readonly: bool,
 }
 
 /// Dotfiles everywhere, plus the OS "hidden" flag on macOS and Windows.
@@ -118,6 +143,7 @@ pub fn entry_for(path: &Path) -> Option<Entry> {
         modified: modified_ms(meta.as_ref().unwrap_or(&link)),
         hidden: is_hidden(&name, Some(&link)),
         is_symlink,
+        readonly: meta.as_ref().unwrap_or(&link).permissions().readonly(),
         path: path.to_string_lossy().into_owned(),
         name,
     })
@@ -198,6 +224,18 @@ mod tests {
         assert_eq!(kind_for("Makefile", false), Kind::Other);
         assert_eq!(kind_for(".zshrc", false), Kind::Other); // dotfile, no extension
         assert_eq!(kind_for("photos.jpg", true), Kind::Dir);
+        assert_eq!(kind_for("Safari.app", true), Kind::App);
+        assert_eq!(kind_for("Pitch.key", false), Kind::Slides);
+        assert_eq!(kind_for("Archivo.ttf", false), Kind::Font);
+        assert_eq!(kind_for("chair.blend", false), Kind::Model);
+        assert_eq!(kind_for("novel.epub", false), Kind::Ebook);
+        assert_eq!(kind_for("setup.exe", false), Kind::App);
+        assert_eq!(kind_for("cache.sqlite", false), Kind::Database);
+        assert_eq!(kind_for("server.pem", false), Kind::Key);
+        assert_eq!(kind_for("trip.ics", false), Kind::Calendar);
+        assert_eq!(kind_for("sam.vcf", false), Kind::Contact);
+        assert_eq!(kind_for("invoice.eml", false), Kind::Email);
+        assert_eq!(kind_for("index.html", false), Kind::Web);
     }
 
     #[test]
@@ -216,6 +254,23 @@ mod tests {
         assert!(pdf.modified > 0);
         let photos = v.iter().find(|e| e.name == "Photos").unwrap();
         assert_eq!((photos.kind, photos.size), (Kind::Dir, 0));
+    }
+
+    #[test]
+    fn flags_read_only_files() {
+        let d = tempdir().unwrap();
+        let f = d.path().join("locked.txt");
+        File::create(&f).unwrap();
+        let mut perm = fs::metadata(&f).unwrap().permissions();
+        perm.set_readonly(true);
+        fs::set_permissions(&f, perm.clone()).unwrap();
+        File::create(d.path().join("open.txt")).unwrap();
+        let v = list_dir(d.path()).unwrap();
+        assert!(v.iter().find(|e| e.name == "locked.txt").unwrap().readonly);
+        assert!(!v.iter().find(|e| e.name == "open.txt").unwrap().readonly);
+        #[allow(clippy::permissions_set_readonly_false)]
+        perm.set_readonly(false); // let tempdir clean up on Windows
+        fs::set_permissions(&f, perm).unwrap();
     }
 
     #[test]
