@@ -3,6 +3,7 @@ mod clip;
 mod commands;
 mod error;
 mod fs_ops;
+mod glass;
 mod menu;
 mod ops;
 mod places;
@@ -47,6 +48,8 @@ pub fn run() {
             commands::import_theme,
             commands::export_theme,
             commands::mark_ready,
+            commands::glass_supported,
+            commands::set_glass,
         ])
         .manage(commands::Ops::default())
         .manage(watcher::FolderWatcher::default())

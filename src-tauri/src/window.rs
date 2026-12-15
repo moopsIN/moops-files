@@ -31,6 +31,11 @@ pub fn create_main(app: &App) -> tauri::Result<()> {
     #[cfg(not(target_os = "macos"))]
     let builder = builder.decorations(false).shadow(true);
 
+    // Transparent so the optional glass background (see glass.rs) can show through.
+    // The page paints its own opaque background unless glass is on.
+    #[cfg(any(target_os = "macos", windows))]
+    let builder = builder.transparent(true);
+
     builder.build()?;
     Ok(())
 }

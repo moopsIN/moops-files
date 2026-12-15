@@ -287,3 +287,15 @@ pub fn mark_ready(app: AppHandle) {
         app.exit(0);
     }
 }
+
+// ---------- glass background ----------
+
+#[tauri::command]
+pub fn glass_supported() -> bool {
+    crate::glass::SUPPORTED
+}
+
+#[tauri::command]
+pub fn set_glass(window: tauri::WebviewWindow, on: bool) -> AppResult<()> {
+    crate::glass::set(&window, on)
+}
