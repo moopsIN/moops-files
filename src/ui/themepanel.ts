@@ -23,7 +23,12 @@ export function openThemePanel(o: ThemePanelOptions): void {
   document.body.append(panel);
   o.button.setAttribute("aria-expanded", "true");
 
-  let tab: "theme" | "settings" = "theme";
+  // Four short tabs (user decision 2026-12-15) instead of one long panel.
+  type Tab = "presets" | "colours" | "shape" | "settings";
+  const TABS: { id: Tab; label: string }[] = [
+    { id: "presets", label: "Presets" }, { id: "colours", label: "Colours" }, { id: "shape", label: "Shape" }, { id: "settings", label: "Settings" },
+  ];
+  let tab: Tab = "presets";
   let userThemes: Theme[] = [];
   let naming = false;
   const st = () => o.store.get();
@@ -52,27 +57,42 @@ export function openThemePanel(o: ThemePanelOptions): void {
   const chip = (attr: string, value: string, label: string, on: boolean) =>
     `<button type="button" class="chip${on ? " on" : ""}" ${attr}="${value}" aria-pressed="${on}">${label}</button>`;
 
-  function themeTab(): string {
+  const swatchHtml = (p: Theme, user: boolean, t: Theme) =>
+    `<span class="pre-wrap"><button type="button" class="pre" data-theme-name="${esc(p.name)}" data-user="${user}" aria-pressed="${sameTheme(p, t)}" style="background:linear-gradient(135deg,${esc(p.ground)} 0 40%,${esc(p.accent)} 40% 62%,${esc(p.folder)} 62%)"><span>${esc(p.name)}</span></button>${
+      user ? `<button type="button" class="pre-x" data-delete-theme="${esc(p.name)}" aria-label="Delete theme ${esc(p.name)}" title="Delete">✕</button>` : ""
+    }</span>`;
+
+  /** Presets: theme tiles, appearance, and managing themes. */
+  function presetsTab(): string {
     const t = st().theme;
-    const swatch = (p: Theme, user: boolean) =>
-      `<span class="pre-wrap"><button type="button" class="pre" data-theme-name="${esc(p.name)}" data-user="${user}" aria-pressed="${sameTheme(p, t)}" style="background:linear-gradient(135deg,${esc(p.ground)} 0 40%,${esc(p.accent)} 40% 62%,${esc(p.folder)} 62%)"><span>${esc(p.name)}</span></button>${
-        user ? `<button type="button" class="pre-x" data-delete-theme="${esc(p.name)}" aria-label="Delete theme ${esc(p.name)}" title="Delete">✕</button>` : ""
-      }</span>`;
+    return `
+      <div class="pres">${PRESETS.map((p) => swatchHtml(p, false, t)).join("")}${userThemes.map((p) => swatchHtml(p, true, t)).join("")}</div>
+      <div class="crow">Appearance <span class="chips">${(["auto", "light", "dark"] as Appearance[]).map((a) => chip("data-appearance", a, a[0].toUpperCase() + a.slice(1), st().appearance === a)).join("")}</span></div>
+      ${naming
+        ? `<form class="namerow"><input id="theme-name" maxlength="60" placeholder="Theme name" aria-label="Theme name" value="${t.name === "Custom" ? "" : esc(t.name)}"><button class="btn" type="submit" style="--b:var(--p4)">Save</button></form>`
+        : `<div class="acts"><button type="button" class="btn" data-act="save" style="--b:var(--p4)">Save as theme…</button><button type="button" class="btn" data-act="import">Import…</button><button type="button" class="btn" data-act="export">Export…</button><button type="button" class="btn" data-act="reset">Reset</button></div>`}`;
+  }
+
+  /** Colours: background, accent, folders (curated), pastels, readability warning. */
+  function coloursTab(): string {
+    const t = st().theme;
     const warn = contrastWarnings(t);
     return `
-      <div class="pres">${PRESETS.map((p) => swatch(p, false)).join("")}${userThemes.map((p) => swatch(p, true)).join("")}</div>
-      <div class="crow">Appearance <span class="chips">${(["auto", "light", "dark"] as Appearance[]).map((a) => chip("data-appearance", a, a[0].toUpperCase() + a.slice(1), st().appearance === a)).join("")}</span></div>
       <label class="crow">Background <input type="color" data-color="ground" value="${esc(t.ground)}"></label>
       <label class="crow">Accent <input type="color" data-color="accent" value="${esc(t.accent)}"></label>
       <div class="crow">Folders <span class="fswatches" role="group" aria-label="Folder colour">${FOLDER_COLOURS.map((c) =>
         `<button type="button" class="fsw" data-folder="${c.hex}" style="background:${c.hex}" aria-label="${c.name} folders" title="${c.name}" aria-pressed="${t.folder.toLowerCase() === c.hex}"></button>`).join("")}</span></div>
       <div class="crow">Pastels <span class="pastels">${t.pastels.map((c, i) => `<input type="color" data-pastel="${i}" value="${esc(c)}" aria-label="Pastel ${i + 1}">`).join("")}</span></div>
+      <p class="warn" role="status">${warn.length ? `Dark text is hard to read on: ${warn.join(", ")}` : ""}</p>`;
+  }
+
+  /** Shape: corners and shadow. */
+  function shapeTab(): string {
+    const t = st().theme;
+    return `
       <label class="crow">Corners <input type="range" data-num="radius" min="0" max="24" step="1" value="${t.radius}"></label>
       <label class="crow">Shadow <input type="range" data-num="shadow" min="0" max="6" step="0.5" value="${t.shadow}"></label>
-      <p class="warn" role="status">${warn.length ? `Dark text is hard to read on: ${warn.join(", ")}` : ""}</p>
-      ${naming
-        ? `<form class="namerow"><input id="theme-name" maxlength="60" placeholder="Theme name" aria-label="Theme name" value="${t.name === "Custom" ? "" : esc(t.name)}"><button class="btn" type="submit" style="--b:var(--p4)">Save</button></form>`
-        : `<div class="acts"><button type="button" class="btn" data-act="save" style="--b:var(--p4)">Save as theme…</button><button type="button" class="btn" data-act="import">Import…</button><button type="button" class="btn" data-act="export">Export…</button><button type="button" class="btn" data-act="reset">Reset</button></div>`}`;
+      <p class="mut">Corners round every card and button; shadow sets the hard offset under them.</p>`;
   }
 
   function settingsTab(): string {
@@ -93,12 +113,11 @@ export function openThemePanel(o: ThemePanelOptions): void {
     panel.innerHTML = `
       <div class="tabs">
         <div role="tablist" aria-label="Theme and settings">
-          <button type="button" role="tab" id="tp-tab-theme" aria-controls="tp-panel" aria-selected="${tab === "theme"}" tabindex="${tab === "theme" ? 0 : -1}" data-tab="theme">Theme</button>
-          <button type="button" role="tab" id="tp-tab-settings" aria-controls="tp-panel" aria-selected="${tab === "settings"}" tabindex="${tab === "settings" ? 0 : -1}" data-tab="settings">Settings</button>
+          ${TABS.map(({ id, label }) => `<button type="button" role="tab" id="tp-tab-${id}" aria-controls="tp-panel" aria-selected="${tab === id}" tabindex="${tab === id ? 0 : -1}" data-tab="${id}">${label}</button>`).join("")}
         </div>
         <button type="button" class="pill x" data-act="close" aria-label="Close">✕</button>
       </div>
-      <div role="tabpanel" id="tp-panel" aria-labelledby="tp-tab-${tab}">${tab === "theme" ? themeTab() : settingsTab()}</div>`;
+      <div role="tabpanel" id="tp-panel" aria-labelledby="tp-tab-${tab}">${({ presets: presetsTab, colours: coloursTab, shape: shapeTab, settings: settingsTab })[tab]()}</div>`;
     if (focused) panel.querySelector<HTMLElement>(`[data-color="${focused}"],[data-num="${focused}"],[data-pastel="${focused}"]`)?.focus();
     if (naming) panel.querySelector<HTMLInputElement>("#theme-name")?.focus();
   }
@@ -195,7 +214,8 @@ export function openThemePanel(o: ThemePanelOptions): void {
     const t = e.target as HTMLElement;
     if (t.getAttribute("role") !== "tab" || (e.key !== "ArrowLeft" && e.key !== "ArrowRight")) return;
     e.preventDefault();
-    tab = tab === "theme" ? "settings" : "theme";
+    const i = TABS.findIndex((x) => x.id === tab);
+    tab = TABS[(i + (e.key === "ArrowRight" ? 1 : TABS.length - 1)) % TABS.length].id;
     naming = false;
     render();
     panel.querySelector<HTMLElement>(`[data-tab="${tab}"]`)?.focus();
@@ -219,5 +239,5 @@ export function openThemePanel(o: ThemePanelOptions): void {
   place();
   render();
   void refreshUserThemes();
-  panel.querySelector<HTMLElement>('[data-tab="theme"]')?.focus();
+  panel.querySelector<HTMLElement>('[data-tab="presets"]')?.focus();
 }
