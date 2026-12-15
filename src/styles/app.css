@@ -245,6 +245,40 @@ dt { color: var(--mute); } dd { font-weight: 600; text-align: right; overflow-wr
 .tag { position: absolute; top: 6px; right: 6px; width: 12px; height: 12px; border: 2px solid var(--line); border-radius: 50%; }
 .list .tag, .compact .tag { top: 50%; translate: 0 -50%; }
 
+/* ---------- theme & settings panel ---------- */
+.pop { position: fixed; z-index: 60; width: min(320px, calc(100% - 20px)); max-height: calc(100% - 80px); overflow: auto; padding: 14px; box-shadow: calc(var(--d) + 1px) calc(var(--d) + 1px) 0 var(--sh); transform-origin: top right; animation: drop 0.26s var(--spring); }
+.tabs { display: flex; align-items: center; gap: 4px; margin-bottom: 12px; }
+.tabs [role="tab"] { border: 0; background: none; padding: 4px 10px; border-radius: 99px; font-size: 14px; font-weight: 700; color: var(--mute); cursor: pointer; }
+.tabs [role="tab"][aria-selected="true"] { background: var(--acc); color: var(--on); }
+.tabs .x { margin-left: auto; cursor: pointer; }
+.pres { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-bottom: 10px; }
+.pre-wrap { position: relative; }
+.pre { width: 100%; min-height: 42px; display: flex; align-items: flex-end; padding: 3px 5px; border: var(--bw) solid var(--line); border-radius: calc(var(--r) * 0.7); box-shadow: var(--ds) var(--ds) 0 var(--sh); font-size: 12.5px; font-weight: 700; cursor: pointer; transition: transform 0.2s var(--spring), box-shadow 0.15s; }
+.pre:hover { transform: translate(-1px, -1px); box-shadow: calc(var(--ds) + 1px) calc(var(--ds) + 1px) 0 var(--sh); }
+.pre[aria-pressed="true"] { outline: var(--bw) solid var(--line); outline-offset: 3px; animation: wig 0.45s var(--spring); }
+.pre span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 0 5px; background: var(--field); color: var(--ink); border: 1.5px solid var(--line); border-radius: 6px; }
+.pre-x { position: absolute; top: -6px; right: -6px; width: 20px; height: 20px; padding: 0; border: 1.5px solid var(--line); border-radius: 50%; background: var(--field); color: var(--ink); font-size: 11px; cursor: pointer; opacity: 0; transition: opacity 0.15s; }
+.pre-wrap:hover .pre-x, .pre-x:focus-visible { opacity: 1; }
+.crow, .srow { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 40px; font-size: 14px; }
+.chips { display: flex; flex-wrap: wrap; gap: 5px; justify-content: flex-end; }
+.pastels { display: flex; gap: 5px; }
+.pop input[type="color"] { -webkit-appearance: none; appearance: none; width: 30px; height: 30px; padding: 0; border: var(--bw) solid var(--line); border-radius: 50%; background: none; cursor: pointer; box-shadow: 1.5px 1.5px 0 var(--sh); transition: transform 0.15s var(--spring); }
+.pastels input[type="color"] { width: 24px; height: 24px; }
+.pop input[type="color"]:hover { transform: scale(1.1); }
+.pop input[type="color"]::-webkit-color-swatch-wrapper { padding: 0; }
+.pop input[type="color"]::-webkit-color-swatch { border: 0; border-radius: 50%; }
+.pop input[type="range"] { width: 130px; }
+.pop input[type="checkbox"] { width: 20px; height: 20px; accent-color: var(--acc); cursor: pointer; }
+.warn { min-height: 0; margin: 4px 0; font-size: 13px; font-weight: 600; color: #b3261e; }
+.warn:empty { display: none; }
+:root[data-theme="dark"] .warn { color: #ff8a80; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .warn { color: #ff8a80; } }
+.pop .acts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.pop .acts .btn { min-height: 34px; padding: 0 10px; font-size: 13px; }
+.namerow { display: flex; gap: 6px; margin-top: 8px; }
+.namerow input { flex: 1; min-height: 34px; padding: 0 10px; font-size: 14px; border: var(--bw) solid var(--line); border-radius: calc(var(--r) * 0.6); background: var(--field); outline: 0; }
+.pop .path { font-size: 13px; overflow-wrap: anywhere; margin: -4px 0 6px; }
+
 /* ---------- toasts ---------- */
 .toasts { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 8px; z-index: 60; pointer-events: none; width: max-content; max-width: calc(100% - 32px); }
 .toast {

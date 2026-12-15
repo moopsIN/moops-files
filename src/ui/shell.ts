@@ -25,7 +25,7 @@ function titlebarHtml(os: Os): string {
     <label class="sizer"><span>Size</span><input id="sz" type="range" min="40" max="160" step="4" aria-label="Icon size"><output id="szv"></output></label>
     <span data-tauri-drag-region style="flex:0 0 4px"></span>
     <button class="btn info-btn" id="info-btn" aria-expanded="false" aria-controls="info" title="Info panel" aria-label="Info panel">${UI.info}</button>
-    <button class="btn" id="theme-btn" title="Theme">${UI.palette}Theme</button>
+    <button class="btn" id="theme-btn" title="Theme and settings" aria-haspopup="dialog" aria-expanded="false">${UI.palette}Theme</button>
     ${os === "mac" ? "" : winctlHtml()}
   </header>`;
 }
