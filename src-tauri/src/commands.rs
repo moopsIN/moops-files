@@ -287,3 +287,37 @@ pub fn mark_ready(app: AppHandle) {
         app.exit(0);
     }
 }
+
+// ---------- Trash button ----------
+
+use crate::trash_view::{self, TrashEntry};
+
+#[tauri::command]
+pub fn trash_mode() -> &'static str {
+    trash_view::MODE
+}
+
+#[tauri::command]
+pub fn open_system_trash() -> AppResult<()> {
+    trash_view::open_native()
+}
+
+#[tauri::command]
+pub async fn trash_list() -> AppResult<Vec<TrashEntry>> {
+    blocking(trash_view::list).await
+}
+
+#[tauri::command]
+pub async fn trash_restore(ids: Vec<String>) -> AppResult<()> {
+    blocking(move || trash_view::restore(&ids)).await
+}
+
+#[tauri::command]
+pub async fn trash_purge(ids: Vec<String>) -> AppResult<()> {
+    blocking(move || trash_view::purge(&ids)).await
+}
+
+#[tauri::command]
+pub async fn trash_empty() -> AppResult<()> {
+    blocking(trash_view::empty).await
+}

@@ -7,6 +7,7 @@ mod menu;
 mod ops;
 mod places;
 mod settings;
+mod trash_view;
 mod watcher;
 mod window;
 
@@ -47,6 +48,12 @@ pub fn run() {
             commands::import_theme,
             commands::export_theme,
             commands::mark_ready,
+            commands::trash_mode,
+            commands::open_system_trash,
+            commands::trash_list,
+            commands::trash_restore,
+            commands::trash_purge,
+            commands::trash_empty,
         ])
         .manage(commands::Ops::default())
         .manage(watcher::FolderWatcher::default())
