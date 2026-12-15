@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Entry, Kind } from "./api";
 import {
-  clickSelect, crumbs, displayName, emptySelection, filterEntries, formatDate, formatSize, moveSelection,
+  clickSelect, crumbs, displayName, emptySelection, filterEntries, formatDate, formatSize, moveItem, moveSelection, orderByIds,
   parentPath, pruneSelection, selectAll, sortEntries,
 } from "./logic";
 
@@ -140,5 +140,18 @@ describe("formatting", () => {
     expect(displayName("report.pdf", false, true)).toBe("report.pdf");
     expect(displayName("photos.2026", true, false)).toBe("photos.2026");
     expect(displayName(".env", false, false)).toBe(".env");
+  });
+});
+
+describe("ordering helpers", () => {
+  const items = ["a", "b", "c", "d"].map((id) => ({ id }));
+  it("orders by saved ids and keeps the rest in their own order after", () => {
+    expect(orderByIds(items, ["c", "zz", "a"]).map((x) => x.id)).toEqual(["c", "a", "b", "d"]);
+    expect(orderByIds(items, []).map((x) => x.id)).toEqual(["a", "b", "c", "d"]);
+  });
+  it("moves an item up or down, ignoring moves off either end", () => {
+    expect(moveItem(["a", "b", "c"], 2, -1)).toEqual(["a", "c", "b"]);
+    expect(moveItem(["a", "b", "c"], 0, -1)).toEqual(["a", "b", "c"]);
+    expect(moveItem(["a", "b", "c"], 2, 1)).toEqual(["a", "b", "c"]);
   });
 });

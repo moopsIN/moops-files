@@ -36,6 +36,15 @@ export function setFolderView(path: string, v: FolderView, store: Storage = loca
   }
 }
 
+/** Settings → Advanced: forget every folder's own view, so all use the default again. */
+export function clearFolderViews(store: Storage = localStorage): void {
+  try {
+    store.removeItem(KEY);
+  } catch {
+    /* nothing to clear */
+  }
+}
+
 // ---------- colour tags and pinned folders ----------
 // Pure helpers over plain data; the data itself lives in the settings file (settings.ts).
 export const TAG_COLORS = ["#ff5d8f", "#ffb703", "#2ec4a6", "#3a86ff", "#9d7bff"] as const;

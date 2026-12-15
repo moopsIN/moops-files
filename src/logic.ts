@@ -145,3 +145,18 @@ export function displayName(name: string, isDir: boolean, showExtensions: boolea
   const i = name.lastIndexOf(".");
   return i > 0 ? name.slice(0, i) : name;
 }
+
+/** Items in the order of `order` (by id); ones not listed keep their own order after them. */
+export function orderByIds<T extends { id: string }>(list: readonly T[], order: readonly string[]): T[] {
+  const rank = (x: T, i: number) => { const r = order.indexOf(x.id); return r < 0 ? order.length + i : r; };
+  return list.map((x, i) => [x, rank(x, i)] as const).sort((a, b) => a[1] - b[1]).map(([x]) => x);
+}
+
+/** Move the item at `i` by `by` (−1 up, +1 down) in a copy of `list`; out-of-range moves change nothing. */
+export function moveItem<T>(list: readonly T[], i: number, by: number): T[] {
+  const j = i + by;
+  const out = [...list];
+  if (i < 0 || i >= out.length || j < 0 || j >= out.length) return out;
+  [out[i], out[j]] = [out[j], out[i]];
+  return out;
+}
