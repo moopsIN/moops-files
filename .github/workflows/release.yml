@@ -1,0 +1,97 @@
+name: Release
+
+# Builds Files by Moops for macOS, Windows and Linux when a version tag is pushed,
+# checks each build starts, and puts the installers on a draft GitHub release with checksums.
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: ${{ matrix.name }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: macOS (Apple silicon + Intel)
+            os: macos-latest
+            args: --target universal-apple-darwin
+            bin: src-tauri/target/universal-apple-darwin/release/files-by-moops
+          - name: Windows
+            os: windows-latest
+            args: ""
+            bin: src-tauri/target/release/files-by-moops.exe
+          - name: Linux
+            os: ubuntu-22.04
+            args: ""
+            bin: src-tauri/target/release/files-by-moops
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Linux system deps (WebKitGTK)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev build-essential curl wget file \
+            libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev rpm xvfb
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ runner.os == 'macOS' && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: lts/*
+          cache: npm
+
+      - run: npm ci
+
+      - name: Build installers and upload them to the draft release
+        uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          tagName: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
+          releaseName: Files by Moops v__VERSION__
+          releaseBody: |
+            See CHANGELOG.md for what's new. Installers are not code-signed yet: the README explains the one-time "open anyway" step on macOS and Windows.
+          releaseDraft: true
+          prerelease: false
+          args: ${{ matrix.args }}
+
+      # Smoke test: the built app opens its first folder and quits (MOOPS_TIMING=exit).
+      - name: Launch check
+        shell: bash
+        env:
+          MOOPS_TIMING: exit
+        run: |
+          wrap=""; if [ "$RUNNER_OS" = "Linux" ]; then wrap="xvfb-run -a"; fi
+          out=$(timeout 120 $wrap "${{ matrix.bin }}" 2>&1 || true)
+          echo "$out"
+          echo "$out" | grep -q "first folder on screen" || { echo "The app didn't reach its first folder"; exit 1; }
+
+  checksums:
+    name: Checksums
+    needs: build
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    steps:
+      - name: SHA-256 for every download
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          mkdir dl && cd dl
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY"
+          sha256sum * > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+          gh release upload "$TAG" SHA256SUMS.txt --repo "$GITHUB_REPOSITORY" --clobber
