@@ -25,6 +25,11 @@ p{margin:0 0 12px;color:var(--mute);max-width:72ch}
 .tag{display:inline-block;font-size:12px;font-weight:700;border:1.5px solid currentColor;border-radius:99px;padding:0 8px;margin-left:6px;vertical-align:2px}
 .pick{background:var(--acc);color:#141414;border-color:#141414}
 ul{margin:6px 0 0;padding-left:18px;color:var(--mute)}
+.small .it svg{width:24px;height:28px}
+.blist{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:2px 16px;margin-top:6px}
+.blist div{display:flex;align-items:center;gap:10px;padding:5px 8px;border-radius:8px;font-size:14px}
+.blist div:nth-child(odd){background:var(--hair)}
+.blist svg{width:20px;height:23px;flex:none;overflow:visible}
 </style>
 </head>
 <body>
@@ -34,33 +39,37 @@ ul{margin:6px 0 0;padding-left:18px;color:var(--mute)}
 </div>
 
 <section class="card">
-  <h2>A · Glyph on the page <span class="tag pick">recommended</span></h2>
+  <h2>A · Glyph on the page <span class="tag">not chosen</span></h2>
   <p>Keep today's page shape (folded corner, pastel fill by category) and add one bold symbol in the lower half. Closest to what's in the app now, cheapest to recognise in a grid of mixed files, scales down cleanly.</p>
   <div class="grid" id="a"></div>
   <div class="ramp" id="ramp"></div>
 </section>
 
 <section class="card">
-  <h2>B · A shape per kind</h2>
-  <p>Each kind gets its own silhouette: photos are a polaroid, audio a vinyl record, video a film clapper, archives a parcel, code a terminal window. Most playful and distinctive; harder to keep consistent, and long lists look busier.</p>
+  <h2>B · A shape per kind <span class="tag pick">chosen</span></h2>
+  <p>Each kind gets its own silhouette: photos are a polaroid, audio a vinyl record, video a film clapper, archives a parcel, code a terminal window. Full set below, then the simplified versions used under ~28 px, then a list view at real size to judge how busy it looks.</p>
   <div class="grid" id="b"></div>
+  <h2 style="margin-top:18px;font-size:16px">Simplified for small sizes (shown at 24 px)</h2>
+  <div class="grid small" id="bs"></div>
+  <h2 style="margin-top:18px;font-size:16px">In a list, at 20 px</h2>
+  <div id="blist" class="blist"></div>
 </section>
 
 <section class="card">
-  <h2>C · Page + sticker</h2>
+  <h2>C · Page + sticker <span class="tag">not chosen</span></h2>
   <p>A plain page with a round neo-brutalist sticker on the corner carrying the symbol (outline + hard shadow). Very on-brand and readable; the sticker gets small in list and compact views.</p>
   <div class="grid" id="c"></div>
 </section>
 
 <section class="card">
-  <h2>Folders: emblem on the lid</h2>
+  <h2>Folders: emblem on the lid <span class="tag pick">chosen</span></h2>
   <p>The current folder shape with a small symbol embossed on the front for special folders and drives. Ordinary folders stay plain; tagged folders keep their colour dot.</p>
   <div class="grid" id="f"></div>
 </section>
 
 <section class="card">
   <h2>Status badges</h2>
-  <p>Small round badges on the corner, combinable with any direction above.</p>
+  <p>Small round badges on the corner. <b>v1: link and locked only</b>; the others wait for per-provider cloud status.</p>
   <div class="grid" id="s"></div>
 </section>
 
@@ -121,18 +130,56 @@ document.getElementById("a").innerHTML = KIND.map(([k, l, c]) => tile(page(fill(
 document.getElementById("ramp").innerHTML = [16, 24, 40, 64, 112].map((s) =>
   `<div><svg viewBox="0 0 48 56" style="width:${s}px;height:${s * 56 / 48}px">${page(fill("--p5")) + G.audio}</svg>${s}px</div>`).join("");
 
-// B: a shape per kind (selection of the main kinds)
+// B: a shape per kind — every kind, plus a simplified version for small sizes
+const W = (d) => S(d);
+const fillOf = (k) => fill((KIND.find((x) => x[0] === k) || [0, 0, "--soft"])[2]);
 const B = {
-  image: [`<rect x="6" y="6" width="36" height="44" rx="3" fill="var(--p1)" stroke="${K}" stroke-width="2.4"/><rect x="11" y="11" width="26" height="24" rx="1.5" fill="#fff" stroke="${K}" stroke-width="2.2"/>` + S('<path d="M13 33l7-8 5 5 4-4 6 7"/>') + F('<circle cx="30" cy="17" r="2.5"/>'), "Image · polaroid"],
-  audio: [`<circle cx="24" cy="28" r="20" fill="var(--p5)" stroke="${K}" stroke-width="2.4"/>` + S('<circle cx="24" cy="28" r="13" stroke-width="1.6" opacity=".45"/><circle cx="24" cy="28" r="8.5" stroke-width="1.6" opacity=".45"/>') + `<circle cx="24" cy="28" r="5" fill="#fff" stroke="${K}" stroke-width="2.4"/>`, "Audio · vinyl"],
-  video: [`<rect x="5" y="18" width="38" height="30" rx="3" fill="var(--p5)" stroke="${K}" stroke-width="2.4"/><path d="M5 10l36-6 2 9-36 6z" fill="#fff" stroke="${K}" stroke-width="2.4" stroke-linejoin="round"/>` + S('<path d="M13 8.5l4 8M23 7l4 8M33 5.5l4 8"/>') + F('<path d="M20 26l10 7-10 7z"/>'), "Video · clapper"],
-  archive: [`<path d="M6 16l18-9 18 9v26l-18 9-18-9z" fill="var(--p4)" stroke="${K}" stroke-width="2.4" stroke-linejoin="round"/>` + S('<path d="M6 16l18 9 18-9M24 25v26M15 11.5l18 9"/>'), "Archive · parcel"],
-  code: [`<rect x="4" y="9" width="40" height="36" rx="4" fill="var(--p3)" stroke="${K}" stroke-width="2.4"/>` + S('<path d="M4 17h40"/><path d="M12 26l6 5-6 5M22 37h12"/>') + F('<circle cx="9" cy="13" r="1.4"/><circle cx="13.5" cy="13" r="1.4"/>'), "Code · terminal"],
-  sheet: [`<rect x="6" y="6" width="36" height="44" rx="3" fill="var(--p3)" stroke="${K}" stroke-width="2.4"/>` + S('<path d="M6 17h36M6 28h36M6 39h36M18 6v44M30 6v44"/>'), "Spreadsheet · grid card"],
-  pdf: [page("var(--p1)") + `<path d="M30 40l5 12-5-3-5 3z" fill="var(--acc)" stroke="${K}" stroke-width="2" stroke-linejoin="round"/>` + S('<path d="M12 22h18M12 28h18M12 34h12"/>'), "PDF · ribbon"],
-  disk: [`<rect x="5" y="14" width="38" height="28" rx="5" fill="var(--p4)" stroke="${K}" stroke-width="2.4"/>` + S('<path d="M5 33h38"/>') + F('<circle cx="36" cy="37.5" r="2"/>'), "Disk image · drive"],
+  image: [`<rect x="6" y="6" width="36" height="44" rx="3" fill="${fillOf("image")}" stroke="${K}" stroke-width="2.4"/><rect x="11" y="11" width="26" height="24" rx="1.5" fill="#fff" stroke="${K}" stroke-width="2.2"/>` + W('<path d="M13 33l7-8 5 5 4-4 6 7"/>') + F('<circle cx="30" cy="17" r="2.5"/>'),
+          `<rect x="6" y="6" width="36" height="44" rx="4" fill="${fillOf("image")}" stroke="${K}" stroke-width="3.4"/><rect x="11" y="11" width="26" height="24" fill="#fff" stroke="${K}" stroke-width="3"/>`, "Image · polaroid"],
+  audio: [`<circle cx="24" cy="28" r="20" fill="${fillOf("audio")}" stroke="${K}" stroke-width="2.4"/>` + W('<circle cx="24" cy="28" r="13" stroke-width="1.6" opacity=".45"/><circle cx="24" cy="28" r="8.5" stroke-width="1.6" opacity=".45"/>') + `<circle cx="24" cy="28" r="5" fill="#fff" stroke="${K}" stroke-width="2.4"/>`,
+          `<circle cx="24" cy="28" r="20" fill="${fillOf("audio")}" stroke="${K}" stroke-width="3.4"/><circle cx="24" cy="28" r="6" fill="#fff" stroke="${K}" stroke-width="3.2"/>`, "Audio · vinyl"],
+  video: [`<rect x="5" y="18" width="38" height="30" rx="3" fill="${fillOf("video")}" stroke="${K}" stroke-width="2.4"/><path d="M5 10l36-6 2 9-36 6z" fill="#fff" stroke="${K}" stroke-width="2.4" stroke-linejoin="round"/>` + W('<path d="M13 8.5l4 8M23 7l4 8M33 5.5l4 8"/>') + F('<path d="M20 26l10 7-10 7z"/>'),
+          `<rect x="5" y="16" width="38" height="32" rx="4" fill="${fillOf("video")}" stroke="${K}" stroke-width="3.4"/>` + F('<path d="M19 24l13 8-13 8z"/>'), "Video · clapper"],
+  archive: [`<path d="M6 16l18-9 18 9v26l-18 9-18-9z" fill="${fillOf("archive")}" stroke="${K}" stroke-width="2.4" stroke-linejoin="round"/>` + W('<path d="M6 16l18 9 18-9M24 25v26M15 11.5l18 9"/>'),
+          `<path d="M6 16l18-9 18 9v26l-18 9-18-9z" fill="${fillOf("archive")}" stroke="${K}" stroke-width="3.4" stroke-linejoin="round"/>` + S('<path d="M6 16l18 9 18-9M24 25v26" stroke-width="3.2"/>'), "Archive · parcel"],
+  code: [`<rect x="4" y="9" width="40" height="36" rx="4" fill="${fillOf("code")}" stroke="${K}" stroke-width="2.4"/>` + W('<path d="M4 17h40"/><path d="M12 26l6 5-6 5M22 37h12"/>') + F('<circle cx="9" cy="13" r="1.4"/><circle cx="13.5" cy="13" r="1.4"/>'),
+         `<rect x="4" y="9" width="40" height="36" rx="5" fill="${fillOf("code")}" stroke="${K}" stroke-width="3.4"/>` + S('<path d="M12 22l8 6-8 6M24 36h12" stroke-width="3.6"/>'), "Code · terminal"],
+  sheet: [`<rect x="6" y="6" width="36" height="44" rx="3" fill="${fillOf("sheet")}" stroke="${K}" stroke-width="2.4"/>` + W('<path d="M6 17h36M6 28h36M6 39h36M18 6v44M30 6v44"/>'),
+          `<rect x="6" y="6" width="36" height="44" rx="4" fill="${fillOf("sheet")}" stroke="${K}" stroke-width="3.4"/>` + S('<path d="M6 21h36M6 35h36M24 6v44" stroke-width="3.2"/>'), "Spreadsheet · grid card"],
+  pdf: [page(fillOf("pdf")) + `<path d="M30 40l5 12-5-3-5 3z" fill="var(--acc)" stroke="${K}" stroke-width="2" stroke-linejoin="round"/>` + W('<path d="M12 22h18M12 28h18M12 34h12"/>'),
+        page(fillOf("pdf")) + `<path d="M28 36l6 15-6-4-6 4z" fill="var(--acc)" stroke="${K}" stroke-width="3" stroke-linejoin="round"/>`, "PDF · ribbon page"],
+  disk: [`<rect x="5" y="14" width="38" height="28" rx="5" fill="${fillOf("disk")}" stroke="${K}" stroke-width="2.4"/>` + W('<path d="M5 33h38"/>') + F('<circle cx="36" cy="37.5" r="2"/>'),
+         `<rect x="5" y="14" width="38" height="28" rx="6" fill="${fillOf("disk")}" stroke="${K}" stroke-width="3.4"/>` + F('<circle cx="35" cy="34" r="3.5"/>'), "Disk image · drive"],
+  doc: [page(fillOf("doc")) + W('<path d="M12 24h20M12 31h20M12 38h20M12 45h12"/>'),
+        page(fillOf("doc")) + S('<path d="M12 28h20M12 38h14" stroke-width="3.4"/>'), "Document · lined page"],
+  slides: [`<rect x="5" y="6" width="38" height="28" rx="3" fill="${fillOf("slides")}" stroke="${K}" stroke-width="2.4"/>` + W('<path d="M16 34l-5 16M32 34l5 16M24 34v8"/>') + F('<rect x="12" y="20" width="5" height="8"/><rect x="21.5" y="15" width="5" height="13"/><rect x="31" y="11" width="5" height="17"/>'),
+           `<rect x="5" y="6" width="38" height="28" rx="4" fill="${fillOf("slides")}" stroke="${K}" stroke-width="3.4"/>` + S('<path d="M16 34l-5 16M32 34l5 16" stroke-width="3.4"/>'), "Presentation · easel"],
+  font: [`<rect x="6" y="8" width="36" height="38" rx="7" fill="${fillOf("font")}" stroke="${K}" stroke-width="2.4"/><rect x="11" y="12" width="26" height="27" rx="4" fill="#fff" stroke="${K}" stroke-width="2"/>` + W('<path d="M17 34l7-17 7 17M19.5 28.5h9"/>'),
+         `<rect x="6" y="8" width="36" height="38" rx="8" fill="${fillOf("font")}" stroke="${K}" stroke-width="3.4"/>` + S('<path d="M16 37l8-20 8 20M19 30h10" stroke-width="3.6"/>'), "Font · keycap"],
+  model: [`<path d="M24 5l18 10v22L24 47 6 37V15z" fill="${fillOf("model")}" stroke="${K}" stroke-width="2.4" stroke-linejoin="round"/><path d="M6 15l18 10 18-10M24 25v22" fill="none" stroke="${K}" stroke-width="2.4" stroke-linejoin="round"/><path d="M24 25L6 15v22l18 10z" fill="#fff" opacity=".45"/>`,
+          `<path d="M24 5l18 10v22L24 47 6 37V15z" fill="${fillOf("model")}" stroke="${K}" stroke-width="3.4" stroke-linejoin="round"/><path d="M6 15l18 10 18-10M24 25v22" fill="none" stroke="${K}" stroke-width="3.2"/>`, "3D model · cube"],
+  ebook: [`<path d="M10 6h28a2 2 0 0 1 2 2v34H12a4 4 0 0 0 0 8h28" fill="${fillOf("ebook")}" stroke="${K}" stroke-width="2.4" stroke-linejoin="round"/><path d="M8 46V10a4 4 0 0 1 4-4" fill="none" stroke="${K}" stroke-width="2.4"/>` + W('<path d="M18 16h14M18 22h10"/>'),
+          `<path d="M10 6h28a2 2 0 0 1 2 2v34H12a4 4 0 0 0 0 8h28" fill="${fillOf("ebook")}" stroke="${K}" stroke-width="3.4" stroke-linejoin="round"/><path d="M8 46V10a4 4 0 0 1 4-4" fill="none" stroke="${K}" stroke-width="3.4"/>`, "E-book · book"],
+  app: [`<rect x="6" y="6" width="36" height="36" rx="11" fill="${fillOf("app")}" stroke="${K}" stroke-width="2.4"/>` + W('<circle cx="24" cy="24" r="5"/><path d="M24 13v3.5M24 31.5V35M13 24h3.5M31.5 24H35M16.2 16.2l2.5 2.5M29.3 29.3l2.5 2.5M16.2 31.8l2.5-2.5M29.3 18.7l2.5-2.5"/>'),
+        `<rect x="6" y="6" width="36" height="36" rx="12" fill="${fillOf("app")}" stroke="${K}" stroke-width="3.4"/>` + S('<circle cx="24" cy="24" r="6.5" stroke-width="3.4"/>'), "App · squircle + cog"],
+  database: [`<path d="M8 12v28c0 3.3 7.2 6 16 6s16-2.7 16-6V12" fill="${fillOf("database")}" stroke="${K}" stroke-width="2.4"/><ellipse cx="24" cy="12" rx="16" ry="6" fill="#fff" stroke="${K}" stroke-width="2.4"/>` + W('<path d="M8 21c0 3.3 7.2 6 16 6s16-2.7 16-6M8 30.5c0 3.3 7.2 6 16 6s16-2.7 16-6"/>'),
+             `<path d="M8 12v28c0 3.3 7.2 6 16 6s16-2.7 16-6V12" fill="${fillOf("database")}" stroke="${K}" stroke-width="3.4"/><ellipse cx="24" cy="12" rx="16" ry="6" fill="#fff" stroke="${K}" stroke-width="3.4"/>`, "Database · cylinder"],
+  key: [`<circle cx="15" cy="20" r="11" fill="${fillOf("key")}" stroke="${K}" stroke-width="2.4"/><path d="M23 27l18 18M34 38l4-4M38 42l3-3" fill="none" stroke="${K}" stroke-width="5" stroke-linecap="round"/><path d="M23 27l18 18" fill="none" stroke="${fillOf("key")}" stroke-width="2" stroke-linecap="round"/>` + F('<circle cx="12" cy="17" r="2.8"/>'),
+        `<circle cx="15" cy="20" r="11" fill="${fillOf("key")}" stroke="${K}" stroke-width="3.4"/><path d="M23 27l18 18M35 39l4-4" fill="none" stroke="${K}" stroke-width="6" stroke-linecap="round"/>`, "Key · key"],
+  calendar: [`<rect x="6" y="9" width="36" height="37" rx="4" fill="#fff" stroke="${K}" stroke-width="2.4"/><path d="M6 13a4 4 0 0 1 4-4h28a4 4 0 0 1 4 4v8H6z" fill="${fillOf("calendar")}" stroke="${K}" stroke-width="2.4"/>` + W('<path d="M15 5v8M33 5v8"/>') + F('<rect x="12" y="27" width="5" height="5"/><rect x="21.5" y="27" width="5" height="5"/><rect x="31" y="27" width="5" height="5"/><rect x="12" y="36" width="5" height="5"/>'),
+             `<rect x="6" y="9" width="36" height="37" rx="5" fill="#fff" stroke="${K}" stroke-width="3.4"/><path d="M6 14a5 5 0 0 1 5-5h26a5 5 0 0 1 5 5v8H6z" fill="${fillOf("calendar")}" stroke="${K}" stroke-width="3.4"/>`, "Calendar · desk calendar"],
+  contact: [`<rect x="4" y="10" width="40" height="30" rx="4" fill="${fillOf("contact")}" stroke="${K}" stroke-width="2.4"/>` + W('<circle cx="16" cy="22" r="4.5"/><path d="M9 34c1-4 3.5-6 7-6s6 2 7 6M28 20h10M28 27h10"/>'),
+            `<rect x="4" y="10" width="40" height="30" rx="5" fill="${fillOf("contact")}" stroke="${K}" stroke-width="3.4"/>` + S('<circle cx="16" cy="22" r="5" stroke-width="3.2"/><path d="M28 22h10" stroke-width="3.4"/>'), "Contact · ID card"],
+  email: [`<rect x="4" y="11" width="40" height="30" rx="4" fill="${fillOf("email")}" stroke="${K}" stroke-width="2.4"/><path d="M5 13l19 15 19-15" fill="#fff" stroke="${K}" stroke-width="2.4" stroke-linejoin="round"/>`,
+          `<rect x="4" y="11" width="40" height="30" rx="5" fill="${fillOf("email")}" stroke="${K}" stroke-width="3.4"/><path d="M5 13l19 15 19-15" fill="none" stroke="${K}" stroke-width="3.4" stroke-linejoin="round"/>`, "Email · envelope"],
+  web: [`<circle cx="24" cy="26" r="19" fill="${fillOf("web")}" stroke="${K}" stroke-width="2.4"/>` + W('<path d="M5 26h38M24 7c-6 6-6 32 0 38M24 7c6 6 6 32 0 38M9 16h30M9 36h30"/>'),
+        `<circle cx="24" cy="26" r="19" fill="${fillOf("web")}" stroke="${K}" stroke-width="3.4"/>` + S('<path d="M5 26h38M24 7c-7 6-7 32 0 38M24 7c7 6 7 32 0 38" stroke-width="3"/>'), "Web page · globe"],
+  file: [page(fillOf("file")), page(fillOf("file")), "Other · blank page"],
 };
-document.getElementById("b").innerHTML = Object.values(B).map(([inner, l]) => tile(inner, l)).join("");
+document.getElementById("b").innerHTML = Object.values(B).map(([full, , l]) => tile(full, l)).join("");
+document.getElementById("bs").innerHTML = Object.values(B).map(([, small, l]) => tile(small, l.split(" · ")[0])).join("");
+const SAMPLE = [["image","beach-01.jpg"],["audio","Lo-fi mix.mp3"],["video","meeting.mp4"],["archive","font-pack.zip"],["code","main.rs"],["sheet","Budget.xlsx"],["pdf","CV.pdf"],["disk","installer.dmg"],["doc","notes.txt"],["slides","Pitch.key"],["font","Archivo.ttf"],["model","chair.blend"],["ebook","novel.epub"],["app","MoopsFiles.app"],["database","cache.sqlite"],["key","id_ed25519"],["calendar","trip.ics"],["contact","sam.vcf"],["email","invoice.eml"],["web","index.html"],["file","LICENSE"]];
+document.getElementById("blist").innerHTML = SAMPLE.map(([k, n]) => `<div>${svg("0 0 48 56", B[k][1])}<span>${n}</span></div>`).join("");
 
 // C: page + sticker
 const sticker = (k, c) => `<g transform="translate(19 25) scale(.62)"><circle cx="24" cy="37" r="17" fill="${fill(c)}" stroke="${K}" stroke-width="3.2"/><circle cx="26.5" cy="39.5" r="17" fill="${K}" opacity="0"/>${G[k]}</g>`;
@@ -169,8 +216,8 @@ document.getElementById("f").innerHTML =
 // Status badges on a document
 const badge = (inner, c) => `<g transform="translate(28 36)"><circle cx="9" cy="9" r="9" fill="${c}" stroke="${K}" stroke-width="2.2"/>${inner}</g>`;
 const BADGES = [
-  [S('<path d="M5 12c0-4 3-6 7-6M9 3.5l3 2.5-3 2.5" stroke-width="2"/>'), "#fff", "Shortcut / link"],
-  [S('<rect x="4.5" y="8" width="9" height="6.5" rx="1"/><path d="M6.5 8V6a2.5 2.5 0 0 1 5 0v2" stroke-width="1.8"/>'), "#fff", "Locked / read-only"],
+  [S('<path d="M5 12c0-4 3-6 7-6M9 3.5l3 2.5-3 2.5" stroke-width="2"/>'), "#fff", "Shortcut / link · v1"],
+  [S('<rect x="4.5" y="8" width="9" height="6.5" rx="1"/><path d="M6.5 8V6a2.5 2.5 0 0 1 5 0v2" stroke-width="1.8"/>'), "#fff", "Locked / read-only · v1"],
   [S('<path d="M5 13h8a3 3 0 0 0 0-6 4 4 0 0 0-7.5-.5A3 3 0 0 0 5 13z" stroke-width="1.8"/>'), "#fff", "Cloud only"],
   [S('<path d="M5 9.5l2.8 2.8L13 6.5" stroke-width="2.2"/>'), "var(--p3)", "Synced"],
   [S('<path d="M9 5v5M9 13v.5" stroke-width="2.4"/>'), "var(--acc)", "Problem / error"],
