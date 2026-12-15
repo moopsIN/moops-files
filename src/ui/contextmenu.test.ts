@@ -59,6 +59,14 @@ describe("context menu", () => {
     expect(pick).not.toHaveBeenCalled();
   });
 
+  it("stays open while the menu itself scrolls, closes when the page scrolls", () => {
+    const m = openMenu(entries, 10, 10, () => {});
+    m.dispatchEvent(new Event("scroll", { bubbles: false }));
+    expect(isMenuOpen()).toBe(true);
+    document.body.dispatchEvent(new Event("scroll"));
+    expect(isMenuOpen()).toBe(false);
+  });
+
   it("only one menu is open at a time", () => {
     openMenu(entries, 10, 10, () => {});
     openMenu(entries, 20, 20, () => {});

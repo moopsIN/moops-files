@@ -95,6 +95,8 @@ export function openMenu(entries: MenuEntry[], x: number, y: number, onPick: (id
   };
   const onDown = (e: Event) => { if (!menu.contains(e.target as Node)) done(false); };
   const onAway = () => done(false);
+  // Scrolling elsewhere closes the menu, but scrolling a tall menu itself must not.
+  const onScroll = (e: Event) => { if (!menu.contains(e.target as Node)) done(false); };
   menu.addEventListener("click", (e) => {
     const b = (e.target as Element).closest<HTMLButtonElement>("button[data-id]");
     if (!b || b.disabled) return;
@@ -108,7 +110,7 @@ export function openMenu(entries: MenuEntry[], x: number, y: number, onPick: (id
     document.removeEventListener("mousedown", onDown, true);
     window.removeEventListener("blur", onAway);
     window.removeEventListener("resize", onAway);
-    document.removeEventListener("scroll", onAway, true);
+    document.removeEventListener("scroll", onScroll, true);
     menu.remove();
     close = null;
     if (restoreFocus) prevFocus?.focus({ preventScroll: true });
@@ -117,7 +119,7 @@ export function openMenu(entries: MenuEntry[], x: number, y: number, onPick: (id
   document.addEventListener("mousedown", onDown, true);
   window.addEventListener("blur", onAway);
   window.addEventListener("resize", onAway);
-  document.addEventListener("scroll", onAway, true);
+  document.addEventListener("scroll", onScroll, true);
   close = () => done(false);
   return menu;
 }
