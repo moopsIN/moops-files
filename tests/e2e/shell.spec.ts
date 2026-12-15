@@ -147,3 +147,17 @@ test("toolbar controls in the files bar share one height", async ({ page }) => {
   expect(await h("#sort")).toBe(button);
   expect(await h("#hid")).toBe(button);
 });
+
+test("short windows get a compact Storage card", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto("/");
+  await expect(page.locator("#storec .meter")).toBeVisible();
+  const tall = (await page.locator("#storec").boundingBox())!.height;
+  await page.setViewportSize({ width: 1000, height: 640 });
+  await expect.poll(async () => (await page.locator("#storec").boundingBox())!.height).toBeLessThan(tall - 25);
+  // The percentage sits beside the meter.
+  const meter = (await page.locator("#storec .meter").boundingBox())!;
+  const note = (await page.locator("#storec .note").boundingBox())!;
+  expect(Math.abs(note.y + note.height / 2 - (meter.y + meter.height / 2))).toBeLessThan(6);
+  await expect(page.locator("#storec .note")).toHaveText(/\d+% full/);
+});

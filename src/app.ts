@@ -399,8 +399,8 @@ export function startApp(frame: Frame, os: Os, toast: Toast, store: SettingsStor
     const pct = d.total ? Math.round((used / d.total) * 100) : 0;
     c.innerHTML = `<h2>Storage <span class="pill">${esc(d.name)}</span></h2>
       <div class="big">${esc(fmtSize(used))}<small>of ${esc(fmtSize(d.total))} used · ${esc(fmtSize(d.available))} free</small></div>
-      <div class="meter" role="meter" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100" aria-label="Used space"><i style="width:${pct}%;background:${pct > 90 ? "var(--acc)" : "var(--p5)"}"></i></div>
-      <p class="note">${pct}% full</p>`;
+      <div class="mrow"><div class="meter" role="meter" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100" aria-label="Used space"><i style="width:${pct}%;background:${pct > 90 ? "var(--acc)" : "var(--p5)"}"></i></div>
+      <p class="note">${pct}% full</p></div>`;
   }
 
   // ---------- view + size ----------
