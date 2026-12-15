@@ -161,3 +161,20 @@ test("an unreadable folder offers a way home", async ({ page }) => {
   await page.locator(".empty").getByRole("button", { name: "Go to Home" }).click();
   expect(await crumbs(page)).toEqual(["Home"]);
 });
+
+test("icons: special folders get emblems, links and read-only files get badges", async ({ page }) => {
+  // Home → Downloads has the downloads emblem in its lid (an arrow path), plain folders don't.
+  const lid = (name: string) => tile(page, name).locator(".lid g");
+  await expect(lid("Downloads")).toHaveCount(1);
+  await expect(lid("Private")).toHaveCount(0);
+  await tile(page, "Desktop").dblclick();
+  await expect(tile(page, "Moodboard").locator(".badge")).toHaveAttribute("title", "Shortcut");
+  await page.locator("#places button", { hasText: "Documents" }).click();
+  await expect(tile(page, "CV.pdf").locator(".badge")).toHaveAttribute("title", "Read-only");
+  // Below ~30 px (list view with small icons) the simplified drawings are used.
+  const gridSvg = await tile(page, "CV.pdf").locator(".ic > svg").innerHTML();
+  await page.locator("#sz").fill("60"); // list icons = 60 × 0.4 = 24 px
+  await page.getByRole("button", { name: "List view" }).click();
+  const listSvg = await tile(page, "CV.pdf").locator(".ic > svg").innerHTML();
+  expect(listSvg).not.toBe(gridSvg);
+});
