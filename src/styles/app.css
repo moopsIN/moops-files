@@ -264,33 +264,33 @@ dt { color: var(--mute); } dd { font-weight: 600; text-align: right; overflow-wr
 /* ---------- folder notes (right column): lined paper ---------- */
 .linkbtn { border: 0; background: none; padding: 2px 0; font-size: 13px; font-weight: 700; color: var(--ink); text-decoration: underline 2px var(--acc); text-underline-offset: 3px; cursor: pointer; }
 .linkbtn:hover { color: var(--acc); }
-.info > .notes { flex: 1; min-height: 190px; display: flex; flex-direction: column; }
-.notes h2 { margin-bottom: 10px; }
-.notes .pill:empty { display: none; }
-.notes .pill { font-size: 12px; color: var(--mute); }
-.paper {
-  --sheet: #fffdf3; --rule: #cfdcee; --margin: #f0a6a6;
-  flex: 1; min-height: 100px; width: 100%; resize: none; display: block;
-  padding: 6px 10px 6px 36px; font-size: 14px; line-height: 24px; color: #2b2a26;
-  border: 1.5px solid var(--line); border-radius: calc(var(--r) * 0.55);
+/* The whole card is one sheet of paper: warm sheet, a red margin line down the card,
+   ruled lines under the writing. Header and footer sit right of the margin, like a notepad. */
+.info > .card.notes {
+  --sheet: #fffbea; --rule: #c9d7ec; --margin: #ef9a9a; --ink-paper: #2b2a26; --mute-paper: #6b665b;
+  flex: 1; min-height: 190px; display: flex; flex-direction: column; padding: 14px 14px 12px 14px;
   background-color: var(--sheet);
-  /* a red margin line and blue ruled lines that scroll with the text */
-  background-image:
-    linear-gradient(90deg, transparent 25px, var(--margin) 25px, var(--margin) 26.5px, transparent 26.5px),
-    repeating-linear-gradient(to bottom, transparent 0 23px, var(--rule) 23px 24px);
-  background-position: 0 0, 0 3px;
-  background-attachment: local;
-  box-shadow: var(--ds) var(--ds) 0 var(--sh);
-  outline: 0; transition: box-shadow 0.15s, transform 0.15s var(--spring);
+  background-image: linear-gradient(90deg, transparent 38px, var(--margin) 38px, var(--margin) 39.5px, transparent 39.5px);
+  color: var(--ink-paper);
 }
-.paper::placeholder { color: #8a867c; }
-.paper:focus-visible, .paper:focus { box-shadow: calc(var(--ds) + 1px) calc(var(--ds) + 1px) 0 var(--sh), 0 0 0 3px color-mix(in srgb, var(--acc) 45%, transparent); }
+.notes h2 { margin: 0 0 6px; padding-left: 34px; color: var(--mute-paper); }
+.paper {
+  flex: 1; min-height: 96px; width: 100%; resize: none; display: block;
+  padding: 0 4px 0 34px; border: 0; border-radius: 0; box-shadow: none; outline: 0;
+  font-size: 14px; line-height: 24px; color: var(--ink-paper);
+  background: transparent repeating-linear-gradient(to bottom, transparent 0 23px, var(--rule) 23px 24px) 0 -3px;
+  background-attachment: local;
+}
+.paper::placeholder { color: var(--mute-paper); }
+/* Writing focus: the card's hard shadow takes the accent colour (the caret marks the spot). */
+.info > .card.notes { transition: box-shadow 0.15s; }
+.info > .card.notes:focus-within { box-shadow: var(--d) var(--d) 0 var(--acc); }
 .paper:disabled { cursor: default; }
-:root[data-theme="dark"] .paper { --sheet: #2e2c26; --rule: #ffffff1c; --margin: #e0787855; color: #f2efe6; }
-:root[data-theme="dark"] .paper::placeholder { color: #a39f94; }
+.notes .nfoot { padding-left: 34px; color: var(--mute-paper); }
+.nstat:not(:empty)::before { content: " · "; }
+:root[data-theme="dark"] .info > .card.notes { --sheet: #2f2c24; --rule: #ffffff1e; --margin: #e0787866; --ink-paper: #f2efe6; --mute-paper: #b3ad9f; }
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) .paper { --sheet: #2e2c26; --rule: #ffffff1c; --margin: #e0787855; color: #f2efe6; }
-  :root:not([data-theme="light"]) .paper::placeholder { color: #a39f94; }
+  :root:not([data-theme="light"]) .info > .card.notes { --sheet: #2f2c24; --rule: #ffffff1e; --margin: #e0787866; --ink-paper: #f2efe6; --mute-paper: #b3ad9f; }
 }
 .nfoot { display: flex; justify-content: space-between; gap: 8px; margin-top: 8px; font-size: 12.5px; color: var(--mute); }
 .nwhere { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

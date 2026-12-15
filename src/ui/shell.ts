@@ -70,9 +70,9 @@ const frameHtml = (os: Os) =>
     <section class="card" id="selc"></section>
     <section class="card" id="storec"></section>
     <section class="card notes" id="notesc" aria-labelledby="notes-h">
-      <h2 id="notes-h">Notes <span class="pill nstat" role="status"></span></h2>
+      <h2 id="notes-h">Folder notes</h2>
       <textarea id="notes" class="paper" maxlength="300" spellcheck="true" rows="4" placeholder="Jot something about this folder…" aria-label="Notes" disabled></textarea>
-      <div class="nfoot"><span class="nwhere"></span><span class="ncount">0 / 300</span></div>
+      <div class="nfoot"><span><span class="nwhere"></span><span class="nstat" role="status"></span></span><span class="ncount">0 / 300</span></div>
     </section>
     <section class="card moops" id="moops" aria-label="Moops"></section>
   </aside>`;
