@@ -140,14 +140,14 @@ const log: { opened: string[]; revealed: string[]; text: string[]; exported: str
 // Settings start as the app defaults; tests can preload them through localStorage "mock:settings".
 let mockSettings: Settings = JSON.parse(localStorage.getItem("mock:settings") ?? "null") ?? {
   version: 1, appearance: "auto", defaultView: "grid", defaultSize: 88, startFolder: "home", customFolder: null, lastFolder: null,
-  showHidden: false, confirmTrash: false, tags: {}, pins: [],
-  theme: { name: "Sherbet", ground: "#ffe9d9", pastels: ["#ffc8dd", "#bde0fe", "#caf0c4", "#fff1a6", "#dcc8ff"], accent: "#ff5d8f", folder: "#ffd166", radius: 14, shadow: 1.5 },
+  showHidden: false, confirmTrash: false, showMascot: true, tags: {}, pins: [],
+  theme: { name: "Sherbet", ground: "#ffe9d9", pastels: ["#ffc8dd", "#bde0fe", "#caf0c4", "#fff1a6", "#dcc8ff"], accent: "#ff5d8f", folder: "#ffd166", radius: 14, shadow: 1.5, mascot: "#5f7d3a" },
 };
 const userThemes = new Map<string, Theme>();
 const importable: Record<string, Theme> = {
   "/Users/sample/Downloads/night.moopstheme.json": {
     name: "Night Market", ground: "#ffd6a5", pastels: ["#ffadad", "#a0c4ff", "#caffbf", "#fdffb6", "#bdb2ff"],
-    accent: "#ff6392", folder: "#ffc857", radius: 6, shadow: 3,
+    accent: "#ff6392", folder: "#ffc857", radius: 6, shadow: 3, mascot: "#7f5aa8",
   },
 };
 const nextDialog: (string | null)[] = [];

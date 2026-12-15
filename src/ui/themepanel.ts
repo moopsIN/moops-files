@@ -2,6 +2,7 @@
 import { api, asAppError, type Appearance, type Settings, type Theme } from "../api";
 import type { SettingsStore } from "../settings";
 import { applyTheme, contrastWarnings, FOLDER_COLOURS, PRESETS, sameTheme } from "../theme";
+import { moops, MOOPS_COLOURS } from "./mascot";
 import { esc } from "./icons";
 
 export interface ThemePanelOptions {
@@ -40,8 +41,10 @@ export function openThemePanel(o: ThemePanelOptions): void {
   };
 
   function setTheme(t: Theme) {
+    const was = st().theme.name;
     o.store.update({ theme: t });
     applyTheme(t, st().appearance);
+    if (t.name !== "Custom" && t.name !== was) moops("theme");
     render();
   }
   function edit(patch: Partial<Theme>) {
@@ -82,6 +85,8 @@ export function openThemePanel(o: ThemePanelOptions): void {
       <label class="crow">Accent <input type="color" data-color="accent" value="${esc(t.accent)}"></label>
       <div class="crow">Folders <span class="fswatches" role="group" aria-label="Folder colour">${FOLDER_COLOURS.map((c) =>
         `<button type="button" class="fsw" data-folder="${c.hex}" style="background:${c.hex}" aria-label="${c.name} folders" title="${c.name}" aria-pressed="${t.folder.toLowerCase() === c.hex}"></button>`).join("")}</span></div>
+      <div class="crow">Moops <span class="fswatches" role="group" aria-label="Moops colour">${MOOPS_COLOURS.map((c) =>
+        `<button type="button" class="fsw" data-mascot="${c.hex}" style="background:${c.hex}" aria-label="${c.name} Moops" title="${c.name}" aria-pressed="${(t.mascot || "#5f7d3a").toLowerCase() === c.hex}"></button>`).join("")}</span></div>
       <div class="crow">Pastels <span class="pastels">${t.pastels.map((c, i) => `<input type="color" data-pastel="${i}" value="${esc(c)}" aria-label="Pastel ${i + 1}">`).join("")}</span></div>
       <p class="warn" role="status">${warn.length ? `Dark text is hard to read on: ${warn.join(", ")}` : ""}</p>`;
   }
@@ -102,6 +107,7 @@ export function openThemePanel(o: ThemePanelOptions): void {
       ${s.startFolder === "custom" && s.customFolder ? `<p class="mut path">${esc(s.customFolder)}</p>` : ""}
       <div class="srow"><span>Default view</span><span class="chips">${(["grid", "list", "compact"] as const).map((v) => chip("data-default-view", v, v[0].toUpperCase() + v.slice(1), s.defaultView === v)).join("")}</span></div>
       <label class="srow"><span>Show hidden files</span><input type="checkbox" role="switch" class="switch" data-bool="showHidden" ${s.showHidden ? "checked" : ""}></label>
+      <label class="srow"><span>Show Moops</span><input type="checkbox" role="switch" class="switch" data-bool="showMascot" ${s.showMascot ? "checked" : ""}></label>
       <label class="srow"><span>Ask before moving to Trash</span><input type="checkbox" role="switch" class="switch" data-bool="confirmTrash" ${s.confirmTrash ? "checked" : ""}></label>
       <p class="mut">Deleting forever always asks first.</p>`;
   }
@@ -144,6 +150,7 @@ export function openThemePanel(o: ThemePanelOptions): void {
     }
     if (b.dataset.appearance) return set({ appearance: b.dataset.appearance as Appearance });
     if (b.dataset.folder) return edit({ folder: b.dataset.folder });
+    if (b.dataset.mascot) { edit({ mascot: b.dataset.mascot }); return moops("theme"); }
     if (b.dataset.defaultView) return set({ defaultView: b.dataset.defaultView as Settings["defaultView"] });
     if (b.dataset.start) {
       if (b.dataset.start !== "custom") return set({ startFolder: b.dataset.start as Settings["startFolder"] });

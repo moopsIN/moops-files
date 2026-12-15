@@ -14,6 +14,7 @@ import type { SettingsStore } from "./settings";
 import { openThemePanel } from "./ui/themepanel";
 import { BADGES, binIcon, driveIcon, esc, type Emblem, fileIcon, folderIcon, KINDS } from "./ui/icons";
 import { confirmDialog } from "./ui/confirm";
+import { moops } from "./ui/mascot";
 import { closeMenu, isMenuOpen, openMenu, type MenuEntry } from "./ui/contextmenu";
 import { showProgress, type ProgressCard } from "./ui/progress";
 import { createVirtualWindow, type VirtualWindow } from "./ui/virtual";
@@ -134,6 +135,7 @@ export function startApp(frame: Frame, os: Os, toast: Toast, store: SettingsStor
       void api.watch(path).catch(() => {}); // live updates are a bonus; browsing works without them
       store.update({ lastFolder: path });
     }
+    if (how !== "none") moops("open");
     return true;
   }
 
@@ -469,6 +471,7 @@ export function startApp(frame: Frame, os: Os, toast: Toast, store: SettingsStor
   function applySettings() {
     const st = store.get();
     if (S.hidden !== st.showHidden) { S.hidden = st.showHidden; refresh(false); }
+    document.documentElement.classList.toggle("no-moops", !st.showMascot);
   }
 
   function columns(): number {
@@ -539,7 +542,7 @@ export function startApp(frame: Frame, os: Os, toast: Toast, store: SettingsStor
   const selected = () => S.visible.filter((e) => S.sel.set.has(e.path)).map((e) => e.path);
   const baseName = (p: string) => p.slice(Math.max(p.lastIndexOf("/"), p.lastIndexOf("\\")) + 1);
   const label = (paths: string[]) => (paths.length === 1 ? `“${baseName(paths[0])}”` : `${paths.length} items`);
-  const fail = (e: unknown) => toast(friendlyError(asAppError(e)));
+  const fail = (e: unknown) => { toast(friendlyError(asAppError(e))); moops("error"); };
 
   function setClip(mode: ClipMode) {
     if (inTrash()) return;
@@ -549,6 +552,7 @@ export function startApp(frame: Frame, os: Os, toast: Toast, store: SettingsStor
     void api.clipboardWriteFiles(paths).catch(() => {}); // other apps can paste too; in-app paste still works
     refresh(false);
     toast(`${mode === "cut" ? "Cut" : "Copied"} ${label(paths)}`);
+    moops(mode === "cut" ? "cut" : "copy");
     const st2 = $("#st2");
     st2.classList.remove("bump");
     void st2.offsetWidth; // restart the nudge animation
@@ -564,10 +568,14 @@ export function startApp(frame: Frame, os: Os, toast: Toast, store: SettingsStor
     const id = ++opId;
     progressCards.set(id, showProgress(`${verb} ${what}`, () => void api.cancelOp(id)));
     try {
-      return await job(id);
+      const started = Date.now();
+      const out = await job(id);
+      if (Date.now() - started > 1500) moops("cheer"); // a long job finished
+      return out;
     } catch (e) {
       const err = asAppError(e);
       toast(err.kind === "cancelled" ? `${verb} cancelled` : friendlyError(err));
+      if (err.kind !== "cancelled") moops("error");
       return null;
     } finally {
       progressCards.get(id)?.close();
@@ -588,6 +596,7 @@ export function startApp(frame: Frame, os: Os, toast: Toast, store: SettingsStor
     if (!out) return;
     await reload([out]);
     toast(`Created “${baseName(out)}”`);
+    moops("compress");
   }
 
   async function extractSel() {
@@ -601,6 +610,7 @@ export function startApp(frame: Frame, os: Os, toast: Toast, store: SettingsStor
     if (!made.length) return;
     await reload(made);
     toast(made.length === 1 ? `Extracted to “${baseName(made[0])}”` : `Extracted ${made.length} archives`);
+    moops("extract");
   }
 
   /** What to paste: files another app copied win; our own cut/copy decides copy vs move. */
@@ -624,6 +634,7 @@ export function startApp(frame: Frame, os: Os, toast: Toast, store: SettingsStor
     }
     await reload(out);
     toast(`${mode === "cut" ? "Moved" : "Pasted"} ${label(out)}`);
+    moops("paste");
   }
 
   async function copyPaths() {
@@ -651,7 +662,7 @@ export function startApp(frame: Frame, os: Os, toast: Toast, store: SettingsStor
     const paths = selected();
     if (!paths.length) return;
     const out = await runTransfer(paths, S.path, "copy");
-    if (out) await reload(out);
+    if (out) { await reload(out); moops("create"); }
   }
 
   async function newItem(kind: "dir" | "doc") {
@@ -662,6 +673,7 @@ export function startApp(frame: Frame, os: Os, toast: Toast, store: SettingsStor
       S.q = "";
       $<HTMLInputElement>("#q").value = "";
       await reload([p]);
+      moops("create");
       startRename();
     } catch (e) {
       fail(e);
@@ -695,6 +707,7 @@ export function startApp(frame: Frame, os: Os, toast: Toast, store: SettingsStor
           const np = await api.rename(entry.path, name);
           if (clip) clip.paths = clip.paths.map((p) => (p === entry.path ? np : p));
           setTP(movePaths({ tags, pins }, [[entry.path, np]]));
+          moops("rename");
           await reload([np]);
         } catch (e) {
           fail(e);
@@ -726,9 +739,10 @@ export function startApp(frame: Frame, os: Os, toast: Toast, store: SettingsStor
     try {
       const items = await api.trash(paths);
       await reload();
+      moops("trash");
       toast(`Moved ${label(paths)} to Trash`, {
         undo: () => {
-          api.restore(items).then(() => reload(items.map((i) => i.original)), fail);
+          api.restore(items).then(() => { moops("undo"); return reload(items.map((i) => i.original)); }, fail);
         },
       });
     } catch (e) {
@@ -751,6 +765,7 @@ export function startApp(frame: Frame, os: Os, toast: Toast, store: SettingsStor
     try {
       await api.deletePermanently(paths);
       setTP(forgetPaths({ tags, pins }, paths));
+      moops("purge");
       toast(`Deleted ${label(paths)}`);
     } catch (e) {
       fail(e);
@@ -828,7 +843,7 @@ export function startApp(frame: Frame, os: Os, toast: Toast, store: SettingsStor
       danger: true,
     });
     if (!ok) return;
-    await api.trashPurge(ids).then(() => toast(`Deleted ${names.length === 1 ? `“${names[0]}”` : `${names.length} items`}`), fail);
+    await api.trashPurge(ids).then(() => moops("purge")).then(() => toast(`Deleted ${names.length === 1 ? `“${names[0]}”` : `${names.length} items`}`), fail);
     await reload();
   }
 
@@ -842,7 +857,7 @@ export function startApp(frame: Frame, os: Os, toast: Toast, store: SettingsStor
       danger: true,
     });
     if (!ok) return;
-    await api.trashEmpty().then(() => toast("Trash emptied"), fail);
+    await api.trashEmpty().then(() => { moops("purge"); toast("Trash emptied"); }, fail);
     await reload();
   }
 

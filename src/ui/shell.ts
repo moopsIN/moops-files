@@ -54,6 +54,7 @@ const frameHtml = (os: Os) =>
   <aside class="info" id="info" aria-label="Details">
     <section class="card" id="selc"></section>
     <section class="card" id="storec"></section>
+    <section class="card moops" id="moops" aria-label="Moops"></section>
   </aside>`;
 
 export interface Frame {
