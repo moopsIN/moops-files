@@ -2,7 +2,7 @@
 // main.ts imports it only when running `vite` outside the Tauri window.
 import { emit } from "@tauri-apps/api/event";
 import { mockIPC } from "@tauri-apps/api/mocks";
-import type { AppError, Drive, Entry, Kind, Places, Trashed } from "../api";
+import type { AppError, Drive, Entry, Kind, Places, Settings, Theme, Trashed } from "../api";
 
 const HOME = "/Users/sample";
 const DAY = 86_400_000;
@@ -113,7 +113,22 @@ function validName(name: string): string {
 }
 const clone = (n: Node): Node => ({ ...n, children: n.children && Object.fromEntries(Object.entries(n.children).map(([k, v]) => [k, clone(v)])) });
 const trashStore = new Map<string, Node>();
-const log: { opened: string[]; revealed: string[]; text: string[] } = { opened: [], revealed: [], text: [] };
+const log: { opened: string[]; revealed: string[]; text: string[]; exported: string[]; saves: number } =
+  { opened: [], revealed: [], text: [], exported: [], saves: 0 };
+// Settings start as the app defaults; tests can preload them through localStorage "mock:settings".
+let mockSettings: Settings = JSON.parse(localStorage.getItem("mock:settings") ?? "null") ?? {
+  version: 1, appearance: "auto", defaultView: "grid", defaultSize: 88, startFolder: "home", customFolder: null, lastFolder: null,
+  showHidden: false, confirmTrash: false, tags: {}, pins: [],
+  theme: { name: "Sherbet", ground: "#ffe9d9", pastels: ["#ffc8dd", "#bde0fe", "#caf0c4", "#fff1a6", "#dcc8ff"], accent: "#ff5d8f", folder: "#ffd166", radius: 14, shadow: 1.5 },
+};
+const userThemes = new Map<string, Theme>();
+const importable: Record<string, Theme> = {
+  "/Users/sample/Downloads/night.moopstheme.json": {
+    name: "Night Market", ground: "#ffd6a5", pastels: ["#ffadad", "#a0c4ff", "#caffbf", "#fdffb6", "#bdb2ff"],
+    accent: "#ff6392", folder: "#ffc857", radius: 6, shadow: 3,
+  },
+};
+const nextDialog: (string | null)[] = [];
 let sysClipboard: string[] = [];
 
 function create(parent: string, name: string, kind: Kind): string {
@@ -192,6 +207,8 @@ declare global {
       log: typeof log;
       menu: (id: string) => Promise<void>;
       setSystemClipboard: (paths: string[]) => void;
+      queueDialog: (...results: (string | null)[]) => void;
+      settings: () => Settings;
     };
   }
 }
@@ -257,6 +274,34 @@ export function installMockFs(): void {
         log.text.push(a.text);
         sysClipboard = [];
         return null;
+      case "get_settings":
+        return { settings: mockSettings, recovered: false };
+      case "save_settings":
+        mockSettings = (args as { settings: Settings }).settings;
+        log.saves++;
+        return mockSettings;
+      case "list_themes":
+        return [...userThemes.values()];
+      case "save_theme": {
+        const t = (args as { theme: Theme }).theme;
+        userThemes.set(t.name, t);
+        return t;
+      }
+      case "delete_theme":
+        userThemes.delete(a.name);
+        return null;
+      case "import_theme": {
+        const t = importable[a.path];
+        if (!t) throw err("invalidName", "Not a MoopsFiles theme: the file isn’t valid JSON");
+        userThemes.set(t.name, t);
+        return t;
+      }
+      case "export_theme":
+        log.exported.push(a.path);
+        return null;
+      case "plugin:dialog|open":
+      case "plugin:dialog|save":
+        return nextDialog.shift() ?? null;
       case "watch_dir":
       case "cancel_op":
         return null;
@@ -274,5 +319,7 @@ export function installMockFs(): void {
     },
     menu: (id) => emit("menu", id),
     setSystemClipboard: (paths) => { sysClipboard = paths; },
+    queueDialog: (...results) => { nextDialog.push(...results); },
+    settings: () => mockSettings,
   };
 }

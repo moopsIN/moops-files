@@ -6,7 +6,9 @@ import {
 } from "./logic";
 import type { Os } from "./platform";
 import { labelFor, revealLabel } from "./keys";
-import { forgetPaths, getFolderView, getPins, getTags, movePaths, setFolderView, setTag, TAG_COLORS, togglePin } from "./prefs";
+import { forgetPaths, getFolderView, movePaths, setFolderView, setTag, TAG_COLORS, togglePin, type Tags } from "./prefs";
+import type { SettingsStore } from "./settings";
+import { openThemePanel } from "./ui/themepanel";
 import { driveIcon, esc, fileIcon, folderIcon, KINDS } from "./ui/icons";
 import { confirmDialog } from "./ui/confirm";
 import { closeMenu, isMenuOpen, openMenu, type MenuEntry } from "./ui/contextmenu";
@@ -40,7 +42,7 @@ interface State {
 
 export type Toast = (message: string, opts?: ToastOptions) => void;
 
-export function startApp(frame: Frame, os: Os, toast: Toast): void {
+export function startApp(frame: Frame, os: Os, toast: Toast, store: SettingsStore): void {
   const { $, root } = frame;
   const files = $("#files");
   const S: State = {
@@ -56,11 +58,14 @@ export function startApp(frame: Frame, os: Os, toast: Toast): void {
   let clip: { mode: ClipMode; paths: string[] } | null = null;
   const fresh = new Set<string>(); // paths to animate in on the next render
   let renaming = false;
-  let tags = getTags();
-  let pins = getPins();
+  let tags: Tags = store.get().tags;
+  let pins: string[] = store.get().pins;
+  /** Update tags/pins in memory and in the settings file. */
+  const setTP = (d: { tags: Tags; pins: string[] }) => { tags = d.tags; pins = d.pins; store.update(d); };
 
   // ---------- navigation ----------
-  async function navigate(path: string, how: "push" | "back" | "fwd" | "none" = "push") {
+  /** Open a folder. Returns false if it doesn't exist (nothing changes). */
+  async function navigate(path: string, how: "push" | "back" | "fwd" | "none" = "push"): Promise<boolean> {
     const token = ++navToken;
     let entries: Entry[] = [];
     let error: AppError | null = null;
@@ -69,11 +74,11 @@ export function startApp(frame: Frame, os: Os, toast: Toast): void {
     } catch (e) {
       error = asAppError(e);
       if (error.kind === "notFound" || error.kind === "notADirectory" || error.kind === "invalidPath") {
-        toast(friendlyError(error));
-        return;
+        if (how !== "none") toast(friendlyError(error));
+        return false;
       }
     }
-    if (token !== navToken) return; // a newer navigation won
+    if (token !== navToken) return true; // a newer navigation won
     if (S.path && S.path !== path) {
       if (how === "push") { S.back.push(S.path); S.fwd = []; }
       else if (how === "back") S.fwd.push(S.path);
@@ -86,13 +91,16 @@ export function startApp(frame: Frame, os: Os, toast: Toast): void {
     S.q = "";
     $<HTMLInputElement>("#q").value = "";
     root.classList.remove("searching");
-    const fv = getFolderView(path);
+    const st = store.get();
+    const fv = getFolderView(path, { view: st.defaultView, size: st.defaultSize });
     S.view = fv.view;
     applySize(fv.size);
     refresh(true);
     files.focus({ preventScroll: true });
     updateStorage();
     void api.watch(path).catch(() => {}); // live updates are a bonus; browsing works without them
+    store.update({ lastFolder: path });
+    return true;
   }
 
   /** Re-list the current folder, keeping the selection, or selecting `select` if given. */
@@ -322,7 +330,7 @@ export function startApp(frame: Frame, os: Os, toast: Toast): void {
     if (t.closest("#up")) goUp();
     if (t.closest("#hid")) toggleHidden();
     if (t.closest("#newdir")) void newItem("dir");
-    if (t.closest("#theme-btn")) toast("Theme panel arrives in Phase 5");
+    if (t.closest("#theme-btn")) openThemePanel({ button: $("#theme-btn"), store, toast, onSettings: applySettings });
   });
   // Clicking the empty part of the path bar switches it to a text field; crumbs still navigate.
   $("#crumbs").addEventListener("click", (e) => { if (e.target === e.currentTarget) editPath(); });
@@ -357,7 +365,13 @@ export function startApp(frame: Frame, os: Os, toast: Toast): void {
     refresh(false);
   });
 
-  function toggleHidden() { S.hidden = !S.hidden; refresh(false); }
+  function toggleHidden() { S.hidden = !S.hidden; store.update({ showHidden: S.hidden }); refresh(false); }
+
+  /** Settings changed in the panel that affect what's on screen right now. */
+  function applySettings() {
+    const st = store.get();
+    if (S.hidden !== st.showHidden) { S.hidden = st.showHidden; refresh(false); }
+  }
 
   function columns(): number {
     if (S.view === "list") return 1;
@@ -468,9 +482,7 @@ export function startApp(frame: Frame, os: Os, toast: Toast): void {
     const out = await runTransfer(paths, S.path, mode === "cut" ? "move" : "copy");
     if (!out) return;
     if (mode === "cut") {
-      movePaths(paths.map((p, i) => [p, out[i]] as [string, string]));
-      tags = getTags();
-      pins = getPins();
+      setTP(movePaths({ tags, pins }, paths.map((p, i) => [p, out[i]] as [string, string])));
       clip = null;
     }
     await reload(out);
@@ -486,14 +498,13 @@ export function startApp(frame: Frame, os: Os, toast: Toast): void {
   function tagSel(color: string | null) {
     const paths = selected();
     if (!paths.length) return;
-    setTag(paths, color);
-    tags = getTags();
+    setTP({ tags: setTag(tags, paths, color), pins });
     refresh(false);
   }
 
   function pinPath(path: string) {
-    const added = togglePin(path);
-    pins = getPins();
+    const [next, added] = togglePin(pins, path);
+    setTP({ tags, pins: next });
     renderSidebar();
     toast(added ? `Pinned “${baseName(path)}”` : `Unpinned “${baseName(path)}”`);
   }
@@ -543,9 +554,7 @@ export function startApp(frame: Frame, os: Os, toast: Toast): void {
         try {
           const np = await api.rename(entry.path, name);
           if (clip) clip.paths = clip.paths.map((p) => (p === entry.path ? np : p));
-          movePaths([[entry.path, np]]);
-          tags = getTags();
-          pins = getPins();
+          setTP(movePaths({ tags, pins }, [[entry.path, np]]));
           await reload([np]);
         } catch (e) {
           fail(e);
@@ -568,6 +577,10 @@ export function startApp(frame: Frame, os: Os, toast: Toast): void {
   async function trashSel() {
     const paths = selected();
     if (!paths.length) return;
+    if (store.get().confirmTrash) {
+      const ok = await confirmDialog({ title: `Move ${label(paths)} to Trash?`, body: "You can undo this or restore it from the Trash.", confirm: "Move to Trash" });
+      if (!ok) return;
+    }
     paths.forEach((p) => files.querySelector(`.it[data-p="${CSS.escape(p)}"]`)?.classList.add("bye"));
     try {
       const items = await api.trash(paths);
@@ -595,9 +608,7 @@ export function startApp(frame: Frame, os: Os, toast: Toast): void {
     if (!ok) return;
     try {
       await api.deletePermanently(paths);
-      forgetPaths(paths);
-      tags = getTags();
-      pins = getPins();
+      setTP(forgetPaths({ tags, pins }, paths));
       toast(`Deleted ${label(paths)}`);
     } catch (e) {
       fail(e);
@@ -752,8 +763,16 @@ export function startApp(frame: Frame, os: Os, toast: Toast): void {
   }
 
   // ---------- start ----------
+  S.hidden = store.get().showHidden;
   api.places().then(
-    (p) => { S.places = p; void navigate(p.home, "none"); },
+    async (p) => {
+      S.places = p;
+      const st = store.get();
+      const first = st.startFolder === "last" ? st.lastFolder : st.startFolder === "custom" ? st.customFolder : null;
+      if (first && (await navigate(first, "none"))) return;
+      if (first) toast("Your start folder is gone, so MoopsFiles opened Home");
+      await navigate(p.home, "none");
+    },
     (e) => toast(`Couldn’t read your places: ${asAppError(e).message}`),
   );
 }
