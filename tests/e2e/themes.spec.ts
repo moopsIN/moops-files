@@ -5,9 +5,10 @@ const panel = (page: Page) => page.getByRole("dialog", { name: "Theme and settin
 const cssVar = (page: Page, name: string) =>
   page.evaluate((n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim(), name);
 
-async function openPanel(page: Page) {
+async function openPanel(page: Page, tab?: "Presets" | "Colours" | "Shape" | "Settings") {
   await page.locator("#theme-btn").click();
   await expect(panel(page)).toBeVisible();
+  if (tab) await panel(page).getByRole("tab", { name: tab }).click();
 }
 
 test.beforeEach(async ({ page }) => {
@@ -24,16 +25,19 @@ test("presets recolour the app and are saved", async ({ page }) => {
 });
 
 test("custom colours, corners and shadow apply live; dark colours get a readability warning", async ({ page }) => {
-  await openPanel(page);
+  await openPanel(page, "Colours");
   await panel(page).locator('[data-color="accent"]').fill("#3a1f5d");
   expect(await cssVar(page, "--acc")).toBe("#3a1f5d");
   await expect(panel(page).locator(".warn")).toHaveText("Dark text is hard to read on: Accent");
+  await panel(page).getByRole("tab", { name: "Shape" }).click();
   await panel(page).locator('[data-num="radius"]').fill("4");
   expect(await cssVar(page, "--r")).toBe("4px");
   await panel(page).locator('[data-num="shadow"]').fill("3");
   expect(await cssVar(page, "--d")).toBe("3px");
+  await panel(page).getByRole("tab", { name: "Presets" }).click();
   await panel(page).getByRole("button", { name: "Reset" }).click();
   expect(await cssVar(page, "--acc")).toBe("#ff5d8f");
+  await panel(page).getByRole("tab", { name: "Colours" }).click();
   await expect(panel(page).locator(".warn")).toBeHidden();
 });
 
@@ -48,8 +52,9 @@ test("appearance switch forces light or dark", async ({ page }) => {
 });
 
 test("save as theme, then delete it", async ({ page }) => {
-  await openPanel(page);
+  await openPanel(page, "Colours");
   await panel(page).locator('[data-color="ground"]').fill("#e0f7fa");
+  await panel(page).getByRole("tab", { name: "Presets" }).click();
   await panel(page).getByRole("button", { name: "Save as theme…" }).click();
   await panel(page).getByLabel("Theme name").fill("Seaside");
   await panel(page).getByRole("button", { name: "Save", exact: true }).click();
@@ -76,8 +81,7 @@ test("import a shared theme file, and export the current one", async ({ page }) 
 });
 
 test("settings tab: hidden files, default view and ask-before-trash", async ({ page }) => {
-  await openPanel(page);
-  await panel(page).getByRole("tab", { name: "Settings" }).click();
+  await openPanel(page, "Settings");
   await panel(page).getByRole("switch", { name: "Show hidden files" }).check();
   await expect(page.locator('#files .it[data-p$="/.zshrc"]')).toBeVisible();
   await panel(page).getByRole("button", { name: "List", exact: true }).click();
@@ -116,7 +120,7 @@ test("tags and pins are kept in the settings file", async ({ page }) => {
 });
 
 test("folder colour comes from curated swatches, not a free picker", async ({ page }) => {
-  await openPanel(page);
+  await openPanel(page, "Colours");
   await expect(panel(page).locator('[data-color="folder"]')).toHaveCount(0);
   const swatches = panel(page).getByRole("group", { name: "Folder colour" }).getByRole("button");
   await expect(swatches).toHaveCount(10);
@@ -125,4 +129,17 @@ test("folder colour comes from curated swatches, not a free picker", async ({ pa
   expect(await cssVar(page, "--fold")).toBe("#c9b3ff");
   await expect(panel(page).getByRole("button", { name: "Lilac folders" })).toHaveAttribute("aria-pressed", "true");
   await expect.poll(() => page.evaluate(() => window.__mockfs!.settings().theme.folder)).toBe("#c9b3ff");
+});
+
+test("four tabs, arrow keys move between them", async ({ page }) => {
+  await openPanel(page);
+  await expect(panel(page).getByRole("tab")).toHaveText(["Presets", "Colours", "Shape", "Settings"]);
+  await expect(panel(page).getByRole("tab", { name: "Presets" })).toHaveAttribute("aria-selected", "true");
+  await panel(page).getByRole("tab", { name: "Presets" }).focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(panel(page).getByRole("tab", { name: "Colours" })).toBeFocused();
+  await expect(panel(page).locator('[data-color="accent"]')).toBeVisible();
+  await page.keyboard.press("ArrowLeft");
+  await page.keyboard.press("ArrowLeft");
+  await expect(panel(page).getByRole("tab", { name: "Settings" })).toHaveAttribute("aria-selected", "true");
 });

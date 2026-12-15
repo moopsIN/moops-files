@@ -41,13 +41,14 @@ test("right-click menu has no violations", async ({ page }) => {
   expect(await scan(page, ".menu")).toEqual([]);
 });
 
-test("theme panel has no violations, both tabs", async ({ page }) => {
+test("theme panel has no violations, every tab", async ({ page }) => {
   await page.locator("#theme-btn").click();
   const panel = page.getByRole("dialog", { name: "Theme and settings" });
   await expect(panel).toBeVisible();
-  expect(await scan(page, ".themepanel")).toEqual([]);
-  await panel.getByRole("tab", { name: "Settings" }).click();
-  expect(await scan(page, ".themepanel")).toEqual([]);
+  for (const tab of ["Presets", "Colours", "Shape", "Settings"]) {
+    await panel.getByRole("tab", { name: tab }).click();
+    expect(await scan(page, ".themepanel"), tab).toEqual([]);
+  }
 });
 
 test("confirm dialog has no violations", async ({ page }) => {
