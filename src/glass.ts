@@ -1,13 +1,13 @@
-// Glass background: ask the OS to blur behind the window, and make the page background see-through.
+// Glass background. The OS blur already sits behind the window (macOS / Windows, see
+// src-tauri/src/glass.rs); turning glass on just makes the page background see-through.
 import { api } from "./api";
 
-/** Turn glass on or off. Returns whether it is on afterwards (false if the OS refused). */
+let supported: Promise<boolean> | null = null;
+export const glassSupported = () => (supported ??= api.glassSupported().catch(() => false));
+
+/** Turn glass on or off. Returns whether it is on afterwards (always off where unsupported). */
 export async function applyGlass(on: boolean, root: HTMLElement = document.documentElement): Promise<boolean> {
-  try {
-    await api.setGlass(on);
-  } catch {
-    on = false; // unsupported or failed: keep the solid background
-  }
-  root.classList.toggle("glass", on);
-  return on;
+  const ok = on && (await glassSupported());
+  root.classList.toggle("glass", ok);
+  return ok;
 }

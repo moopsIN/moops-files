@@ -1,6 +1,6 @@
 // Theme & settings popover, opened from the Theme button in the title bar.
 import { api, asAppError, type Appearance, type Settings, type Theme } from "../api";
-import { applyGlass } from "../glass";
+import { applyGlass, glassSupported } from "../glass";
 import type { SettingsStore } from "../settings";
 import { applyTheme, contrastWarnings, PRESETS, sameTheme } from "../theme";
 import { esc } from "./icons";
@@ -227,6 +227,6 @@ export function openThemePanel(o: ThemePanelOptions): void {
   place();
   render();
   void refreshUserThemes();
-  void api.glassSupported().then((ok) => { glassOk = ok; render(); }, () => { glassOk = false; render(); });
+  void glassSupported().then((ok) => { glassOk = ok; render(); });
   panel.querySelector<HTMLElement>('[data-tab="theme"]')?.focus();
 }

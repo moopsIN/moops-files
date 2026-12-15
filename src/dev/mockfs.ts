@@ -313,9 +313,6 @@ export function installMockFs(): void {
         return nextDialog.shift() ?? null;
       case "glass_supported":
         return currentOsFromQuery() !== "linux";
-      case "set_glass":
-        log.glass.push((args as { on: boolean }).on);
-        return null;
       case "mark_ready":
       case "watch_dir":
       case "cancel_op":

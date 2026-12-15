@@ -49,7 +49,6 @@ pub fn run() {
             commands::export_theme,
             commands::mark_ready,
             commands::glass_supported,
-            commands::set_glass,
         ])
         .manage(commands::Ops::default())
         .manage(watcher::FolderWatcher::default())

@@ -31,10 +31,11 @@ pub fn create_main(app: &App) -> tauri::Result<()> {
     #[cfg(not(target_os = "macos"))]
     let builder = builder.decorations(false).shadow(true);
 
-    // Transparent so the optional glass background (see glass.rs) can show through.
-    // The page paints its own opaque background unless glass is on.
+    // Transparent, with the OS blur already behind the page. The page paints a solid background
+    // over it unless the Glass background setting is on (see glass.rs and app.css), so toggling
+    // never adds or removes native views at runtime.
     #[cfg(any(target_os = "macos", windows))]
-    let builder = builder.transparent(true);
+    let builder = builder.transparent(true).effects(crate::glass::effects());
 
     builder.build()?;
     Ok(())

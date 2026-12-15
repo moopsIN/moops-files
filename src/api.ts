@@ -70,7 +70,6 @@ export const api = {
     saveDialog({ title: "Export theme", defaultPath: `${name}.moopstheme.json`, filters: [{ name: "MoopsFiles theme", extensions: ["json"] }] }),
   markReady: () => invoke<void>("mark_ready"),
   glassSupported: () => invoke<boolean>("glass_supported"),
-  setGlass: (on: boolean) => invoke<void>("set_glass", { on }),
   pickFolder: async () => {
     const p = await openDialog({ title: "Choose start folder", directory: true, multiple: false });
     return typeof p === "string" ? p : null;

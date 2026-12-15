@@ -78,10 +78,10 @@ test("import a shared theme file, and export the current one", async ({ page }) 
 test("settings tab: hidden files, default view and ask-before-trash", async ({ page }) => {
   await openPanel(page);
   await panel(page).getByRole("tab", { name: "Settings" }).click();
-  await panel(page).getByLabel("Show hidden files").check();
+  await panel(page).getByRole("switch", { name: "Show hidden files" }).check();
   await expect(page.locator('#files .it[data-p$="/.zshrc"]')).toBeVisible();
   await panel(page).getByRole("button", { name: "List", exact: true }).click();
-  await panel(page).getByLabel("Ask before moving to Trash").check();
+  await panel(page).getByRole("switch", { name: "Ask before moving to Trash" }).check();
   await page.keyboard.press("Escape");
   await expect(panel(page)).toBeHidden();
   await page.locator("#places button", { hasText: "Music" }).click();
@@ -118,22 +118,36 @@ test("tags and pins are kept in the settings file", async ({ page }) => {
 test("glass background is off by default and toggles from the Theme tab", async ({ page }) => {
   await expect(page.locator("html")).not.toHaveClass(/\bglass\b/);
   await openPanel(page);
-  const toggle = panel(page).getByLabel("Glass background");
+  const toggle = panel(page).getByRole("switch", { name: "Glass background" });
   await expect(toggle).not.toBeChecked();
   await toggle.check();
   await expect(page.locator("html")).toHaveClass(/\bglass\b/);
   const bg = await page.locator(".app").evaluate((e) => getComputedStyle(e).backgroundColor);
   expect(bg).toMatch(/rgba?\(.*,\s*0?\.\d+\)|color\(/); // see-through, not solid
   await expect.poll(() => page.evaluate(() => window.__mockfs!.settings().glass)).toBe(true);
-  await panel(page).getByLabel("Glass background").uncheck();
+  await toggle.uncheck();
   await expect(page.locator("html")).not.toHaveClass(/\bglass\b/);
-  expect(await page.evaluate(() => window.__mockfs!.log.glass)).toEqual([true, false]);
+  await expect.poll(() => page.evaluate(() => window.__mockfs!.settings().glass)).toBe(false);
 });
 
 test("glass background is disabled on Linux", async ({ page }) => {
   await page.goto("/?os=linux");
   await expect(page.locator("#files .it").first()).toBeVisible();
   await openPanel(page);
-  await expect(panel(page).getByLabel(/Glass background/)).toBeDisabled();
+  await expect(panel(page).getByRole("switch", { name: /Glass background/ })).toBeDisabled();
   await expect(panel(page)).toContainText("not available on Linux");
+});
+
+test("glass stays on after toggling and survives a reload", async ({ page }) => {
+  // Regression: glass appeared only for a moment after toggling, then dropped back to solid.
+  await openPanel(page);
+  await panel(page).getByRole("switch", { name: "Glass background" }).check();
+  await page.waitForTimeout(800); // longer than any transition or debounced save
+  await expect(page.locator("html")).toHaveClass(/\bglass\b/);
+  const solid = await page.locator(".app").evaluate((e) => getComputedStyle(e).backgroundColor);
+  expect(solid).not.toBe("rgb(255, 233, 217)"); // not the opaque Sherbet ground
+  expect(await page.locator("body").evaluate((e) => getComputedStyle(e).backgroundColor)).toBe("rgba(0, 0, 0, 0)");
+  await page.evaluate(() => localStorage.setItem("mock:settings", JSON.stringify(window.__mockfs!.settings())));
+  await page.reload();
+  await expect(page.locator("html")).toHaveClass(/\bglass\b/);
 });
