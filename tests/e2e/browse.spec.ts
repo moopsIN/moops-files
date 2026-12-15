@@ -81,7 +81,7 @@ test("sort, hidden toggle and search", async ({ page }) => {
 test("selection: click, toggle, range, select all, arrows, Enter opens", async ({ page }) => {
   await tile(page, "Desktop").click();
   await expect(page.locator("#selc .ttl")).toHaveText("Desktop");
-  await expect(page.locator("#selc")).toContainText("8 items"); // counted lazily
+  await expect(page.locator("#selc")).toContainText("7 files, 1 folder"); // counted lazily; folders show counts, not a size
   await tile(page, "Music").click({ modifiers: ["ControlOrMeta"] });
   await expect(page.locator("#selc .ttl")).toHaveText("2 items selected");
   await tile(page, "Documents").click();

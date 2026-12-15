@@ -444,21 +444,34 @@ export function startApp(frame: Frame, os: Os, toast: Toast, store: SettingsStor
     renderSelection();
   }
 
+  /** "3 files, 2 folders" (Phase 9: folders and drives show counts, only files show a size). */
+  const countText = (files: number, folders: number) =>
+    !files && !folders ? "Empty" : [files && `${files} ${files === 1 ? "file" : "files"}`, folders && `${folders} ${folders === 1 ? "folder" : "folders"}`].filter(Boolean).join(", ");
+  /** Fill the "Contents" row of the info card once the counts arrive. */
+  function fillContents(c: HTMLElement, path: string, token: number) {
+    api.countItems(path).then(
+      (n) => { if (token === infoToken) c.querySelector("[data-contents]")!.textContent = countText(n.files, n.folders); },
+      () => { if (token === infoToken) c.querySelector("[data-contents]")!.textContent = "—"; },
+    );
+  }
+
   function renderSelection() {
     const c = $("#selc");
     const token = ++infoToken;
     const sel = [...S.sel.set].map((p) => byPath.get(p)).filter((e): e is Entry => !!e);
     const row = (k: string, v: string) => `<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`;
+    const contents = `<div><dt>Contents</dt><dd data-contents>…</dd></div>`;
     if (inComputer() && !(sel.length === 1 && !drivesByPath.has(sel[0].path))) {
       const d = sel.length === 1 ? drivesByPath.get(sel[0].path) : undefined;
       if (d) {
         c.innerHTML = `<h2>Drive</h2><div class="ttl">${esc(d.name)}</div>
-          <dl>${row("Kind", d.removable ? "Removable drive" : d.network ? "Network drive" : "Local drive")}${row("Free", fmtSize(d.available))}${row("Size", fmtSize(d.total))}${row("Where", d.path)}</dl>`;
+          <dl>${row("Kind", d.removable ? "Removable drive" : d.network ? "Network drive" : "Local drive")}${contents}${row("Free", fmtSize(d.available))}${row("Capacity", fmtSize(d.total))}${row("Where", d.path)}</dl>`;
         foldable(c, d.name);
+        fillContents(c, d.path, token);
       } else {
         const all = [...drivesByPath.values()];
         c.innerHTML = `<h2>Overview</h2><div class="ttl">${computerName}</div>
-          <dl>${row("Drives", String(all.length))}${row("Free", fmtSize(all.reduce((a, d) => a + d.available, 0)))}${row("Size", fmtSize(all.reduce((a, d) => a + d.total, 0)))}</dl>`;
+          <dl>${row("Drives", String(all.length))}${row("Free", fmtSize(all.reduce((a, d) => a + d.available, 0)))}${row("Capacity", fmtSize(all.reduce((a, d) => a + d.total, 0)))}</dl>`;
         foldable(c, `${all.length} ${all.length === 1 ? "drive" : "drives"}`);
       }
       void updateStorage();
@@ -472,19 +485,15 @@ export function startApp(frame: Frame, os: Os, toast: Toast, store: SettingsStor
     } else if (sel.length === 1) {
       const e = sel[0];
       c.innerHTML = `<h2>Selection</h2><div class="ttl">${esc(e.name)}</div>
-        <dl>${row("Kind", KINDS[e.kind].label + (e.isSymlink ? " (link)" : "") + (e.readonly ? " · read-only" : ""))}${row("Size", e.kind === "dir" ? "…" : fmtSize(e.size))}${row("Modified", fmtDate(e.modified))}</dl>`;
+        <dl>${row("Kind", KINDS[e.kind].label + (e.isSymlink ? " (link)" : "") + (e.readonly ? " · read-only" : ""))}${e.kind === "dir" ? contents : row("Size", fmtSize(e.size))}${row("Modified", fmtDate(e.modified))}</dl>`;
       foldable(c, e.name);
-      if (e.kind === "dir") {
-        api.countItems(e.path).then(
-          (n) => { if (token === infoToken) c.querySelectorAll("dd")[1].textContent = `${n} ${n === 1 ? "item" : "items"}`; },
-          () => { if (token === infoToken) c.querySelectorAll("dd")[1].textContent = "—"; },
-        );
-      }
+      if (e.kind === "dir") fillContents(c, e.path, token);
     } else if (sel.length > 1) {
-      const total = sel.reduce((a, e) => a + e.size, 0);
-      const folders = sel.filter((e) => e.kind === "dir").length;
+      const files = sel.filter((e) => e.kind !== "dir");
+      const folders = sel.length - files.length;
+      // Sizes only for files: a folder's size isn't known without walking it.
       c.innerHTML = `<h2>Selection</h2><div class="ttl">${sel.length} items selected</div>
-        <dl>${row("Files size", fmtSize(total))}${row("Folders", String(folders))}</dl>`;
+        <dl>${row("Selected", countText(files.length, folders))}${files.length ? row(folders ? "Files size" : "Size", fmtSize(files.reduce((a, e) => a + e.size, 0))) : ""}</dl>`;
       foldable(c, `${sel.length} items`);
     } else if (inTrash()) {
       c.innerHTML = `<h2>Trash</h2><div class="ttl">Trash</div>
@@ -492,9 +501,9 @@ export function startApp(frame: Frame, os: Os, toast: Toast, store: SettingsStor
       foldable(c, `${S.visible.length} ${S.visible.length === 1 ? "item" : "items"}`);
     } else {
       const name = crumbs(S.path, S.places?.home ?? "", S.os).at(-1)?.label ?? S.path;
-      const files = S.visible.filter((e) => e.kind !== "dir");
+      const files = S.visible.filter((e) => e.kind !== "dir").length;
       c.innerHTML = `<h2>This folder</h2><div class="ttl">${esc(name)}</div>
-        <dl>${row("Items", String(S.visible.length))}${row("Files size", fmtSize(files.reduce((a, e) => a + e.size, 0)))}${row("Where", S.path)}</dl>`;
+        <dl>${row("Contents", countText(files, S.visible.length - files))}${row("Where", S.path)}</dl>`;
       foldable(c, name);
     }
   }

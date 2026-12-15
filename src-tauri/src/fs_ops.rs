@@ -167,12 +167,29 @@ pub fn list_dir(dir: &Path) -> AppResult<Vec<Entry>> {
         .collect())
 }
 
-/// Number of visible (non-hidden) items in a folder, for the info card.
-pub fn count_items(dir: &Path) -> AppResult<usize> {
-    Ok(fs::read_dir(dir)?
-        .filter_map(|e| e.ok())
-        .filter(|e| !is_hidden(&e.file_name().to_string_lossy(), e.metadata().ok().as_ref()))
-        .count())
+/// How many visible (non-hidden) files and folders a folder holds, for the info card.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+pub struct Counts {
+    pub files: usize,
+    pub folders: usize,
+}
+
+pub fn count_items(dir: &Path) -> AppResult<Counts> {
+    let mut c = Counts {
+        files: 0,
+        folders: 0,
+    };
+    for e in fs::read_dir(dir)?.filter_map(|e| e.ok()) {
+        if is_hidden(&e.file_name().to_string_lossy(), e.metadata().ok().as_ref()) {
+            continue;
+        }
+        if e.path().is_dir() {
+            c.folders += 1;
+        } else {
+            c.files += 1;
+        }
+    }
+    Ok(c)
 }
 
 /// Turn what the user typed in the path bar into a real folder path.
@@ -287,7 +304,21 @@ mod tests {
         let v = list_dir(d.path()).unwrap();
         assert!(v.iter().find(|e| e.name == ".secret").unwrap().hidden);
         assert!(!v.iter().find(|e| e.name == "plain.txt").unwrap().hidden);
-        assert_eq!(count_items(d.path()).unwrap(), 1);
+        assert_eq!(
+            count_items(d.path()).unwrap(),
+            Counts {
+                files: 1,
+                folders: 0
+            }
+        );
+        fs::create_dir(d.path().join("sub")).unwrap();
+        assert_eq!(
+            count_items(d.path()).unwrap(),
+            Counts {
+                files: 1,
+                folders: 1
+            }
+        );
     }
 
     #[cfg(unix)]

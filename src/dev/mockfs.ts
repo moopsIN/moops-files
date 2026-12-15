@@ -276,7 +276,7 @@ export function installMockFs(): void {
         if (slowPaths.has(a.path)) return new Promise((r) => setTimeout(() => r(listDir(a.path)), 900));
         return listDir(a.path);
       case "count_items":
-        return listDir(a.path).filter((e) => !e.hidden).length;
+        return { files: listDir(a.path).filter((e) => !e.hidden && e.kind !== "dir").length, folders: listDir(a.path).filter((e) => !e.hidden && e.kind === "dir").length };
       case "resolve_dir": {
         const s = a.input.trim();
         const p = s === "~" ? HOME : s.startsWith("~/") ? `${HOME}/${s.slice(2)}` : s;

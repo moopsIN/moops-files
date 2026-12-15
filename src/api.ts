@@ -30,7 +30,8 @@ export interface AppError { kind: ErrorKind; message: string }
 
 export const api = {
   listDir: (path: string) => invoke<Entry[]>("list_dir", { path }),
-  countItems: (path: string) => invoke<number>("count_items", { path }),
+  /** Visible files and folders directly inside `path`. */
+  countItems: (path: string) => invoke<{ files: number; folders: number }>("count_items", { path }),
   resolveDir: (input: string) => invoke<string>("resolve_dir", { input }),
   places: () => invoke<Places>("get_places"),
   storage: (path: string) => invoke<Drive | null>("storage", { path }),

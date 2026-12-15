@@ -19,7 +19,7 @@ pub async fn list_dir(path: String) -> AppResult<Vec<Entry>> {
 }
 
 #[tauri::command]
-pub async fn count_items(path: String) -> AppResult<usize> {
+pub async fn count_items(path: String) -> AppResult<fs_ops::Counts> {
     blocking(move || fs_ops::count_items(&PathBuf::from(path))).await
 }
 
