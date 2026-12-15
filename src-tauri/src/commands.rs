@@ -78,16 +78,31 @@ pub async fn create_file(parent: String, name: String) -> AppResult<String> {
 }
 
 #[tauri::command]
-pub async fn rename_item(path: String, new_name: String) -> AppResult<String> {
+pub async fn rename_item(
+    notes: State<'_, Notes>,
+    path: String,
+    new_name: String,
+) -> AppResult<String> {
+    let notes = notes.inner().clone();
     blocking(move || {
-        ops::rename(&PathBuf::from(path), &new_name).map(|p| p.to_string_lossy().into_owned())
+        let np = ops::rename(&PathBuf::from(&path), &new_name)?
+            .to_string_lossy()
+            .into_owned();
+        let _ = notes.move_path(&path, &np); // a notes hiccup never fails the rename
+        Ok(np)
     })
     .await
 }
 
 #[tauri::command]
-pub async fn delete_permanently(targets: Vec<String>) -> AppResult<()> {
-    blocking(move || ops::delete_permanently(&paths(targets))).await
+pub async fn delete_permanently(notes: State<'_, Notes>, targets: Vec<String>) -> AppResult<()> {
+    let notes = notes.inner().clone();
+    blocking(move || {
+        ops::delete_permanently(&paths(targets.clone()))?;
+        let _ = notes.forget(&targets);
+        Ok(())
+    })
+    .await
 }
 
 #[tauri::command]
@@ -138,6 +153,7 @@ pub const PROGRESS_EVENT: &str = "op-progress";
 pub async fn transfer(
     app: AppHandle,
     ops_state: State<'_, Ops>,
+    notes: State<'_, Notes>,
     id: u32,
     targets: Vec<String>,
     dest: String,
@@ -145,6 +161,9 @@ pub async fn transfer(
 ) -> AppResult<Vec<String>> {
     let flag = Arc::new(AtomicBool::new(false));
     ops_state.0.lock().unwrap().insert(id, flag.clone());
+    let notes = notes.inner().clone();
+    let moving = matches!(mode, Mode::Move);
+    let sources = targets.clone();
     let res = blocking({
         let flag = flag.clone();
         move || {
@@ -159,14 +178,20 @@ pub async fn transfer(
                     },
                 );
             };
-            ops::transfer(
+            let out = ops::transfer(
                 &paths(targets),
                 &PathBuf::from(dest),
                 mode,
                 &flag,
                 &mut report,
             )
-            .map(strings)
+            .map(strings)?;
+            if moving {
+                for (from, to) in sources.iter().zip(&out) {
+                    let _ = notes.move_path(from, to);
+                }
+            }
+            Ok(out)
         }
     })
     .await;
@@ -196,6 +221,37 @@ pub async fn clipboard_read_files() -> AppResult<Vec<String>> {
 #[tauri::command]
 pub async fn clipboard_write_text(text: String) -> AppResult<()> {
     blocking(move || crate::clip::write_text(text)).await
+}
+
+// ---------- folder notes (SQLite) ----------
+
+use crate::notes::Notes;
+
+#[tauri::command]
+pub async fn note_get(notes: State<'_, Notes>, path: String) -> AppResult<String> {
+    let notes = notes.inner().clone();
+    blocking(move || notes.get(&path)).await
+}
+
+#[tauri::command]
+pub async fn note_set(notes: State<'_, Notes>, path: String, text: String) -> AppResult<()> {
+    let notes = notes.inner().clone();
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.as_millis() as i64);
+    blocking(move || notes.set(&path, &text, now)).await
+}
+
+#[tauri::command]
+pub async fn notes_count(notes: State<'_, Notes>) -> AppResult<u32> {
+    let notes = notes.inner().clone();
+    blocking(move || notes.count()).await
+}
+
+#[tauri::command]
+pub async fn notes_clear(notes: State<'_, Notes>) -> AppResult<()> {
+    let notes = notes.inner().clone();
+    blocking(move || notes.clear()).await
 }
 
 // ---------- Phase 5: settings and themes ----------

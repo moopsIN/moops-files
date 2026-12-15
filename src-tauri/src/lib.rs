@@ -5,6 +5,7 @@ mod commands;
 mod error;
 mod fs_ops;
 mod menu;
+mod notes;
 mod openwith;
 mod ops;
 mod places;
@@ -68,6 +69,10 @@ pub fn run() {
             commands::import_settings,
             commands::autostart_get,
             commands::autostart_set,
+            commands::note_get,
+            commands::note_set,
+            commands::notes_count,
+            commands::notes_clear,
             commands::open_with_mode,
             commands::apps_for,
             commands::open_with,
@@ -77,6 +82,10 @@ pub fn run() {
         .manage(commands::Ops::default())
         .manage(watcher::FolderWatcher::default())
         .setup(|app| {
+            use tauri::Manager;
+            // Folder notes live in a small SQLite file in the app data folder.
+            let db = app.path().app_data_dir().map(|d| d.join("notes.db"));
+            app.manage(db.map_or_else(|_| notes::Notes::default(), |f| notes::Notes::open(&f)));
             menu::install(app)?;
             window::create_main(app)?;
             Ok(())
