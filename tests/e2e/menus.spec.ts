@@ -159,6 +159,12 @@ test("a file menu opened at the very bottom shows its last item", async ({ page 
   const b = (await t.boundingBox())!;
   await t.click({ button: "right", position: { x: 10, y: b.height - 4 } });
   await page.waitForTimeout(250);
+  // The menu stays inside the window; when it's taller than the window it scrolls, and its
+  // last item can still be reached.
+  const box = (await page.getByRole("menu").boundingBox())!;
+  expect(box.y).toBeGreaterThanOrEqual(0);
+  expect(box.y + box.height).toBeLessThanOrEqual(520);
+  await page.getByRole("menu").evaluate((m) => { m.scrollTop = m.scrollHeight; });
   await expect(page.getByRole("menuitem", { name: /Delete forever/ })).toBeInViewport({ ratio: 1 });
 });
 

@@ -64,10 +64,10 @@ test("a folder without permission shows a friendly error", async ({ page }) => {
 test("sort, hidden toggle and search", async ({ page }) => {
   await tile(page, "Downloads").dblclick();
   await page.locator("#sort").selectOption("size");
-  await expect.poll(() => names(page)).toEqual(["Huge folder", "Many files", "wallpaper.jpg", "font-pack.zip", "podcast-ep12.mp3", "installer.dmg"]);
+  await expect.poll(() => names(page)).toEqual(["Huge folder", "Many files", "evil.zip", "wallpaper.jpg", "font-pack.zip", "podcast-ep12.mp3", "installer.dmg"]);
   await page.getByRole("button", { name: "List view" }).click();
   await page.locator(".lh button", { hasText: "Size" }).click(); // flip to descending
-  expect(await names(page)).toEqual(["Many files", "Huge folder", "installer.dmg", "podcast-ep12.mp3", "font-pack.zip", "wallpaper.jpg"]);
+  expect(await names(page)).toEqual(["Many files", "Huge folder", "installer.dmg", "podcast-ep12.mp3", "font-pack.zip", "wallpaper.jpg", "evil.zip"]);
   await page.locator("#places button", { hasText: "Home" }).click();
   await page.getByRole("button", { name: "Show hidden files" }).click();
   await expect(tile(page, ".zshrc")).toBeVisible();
