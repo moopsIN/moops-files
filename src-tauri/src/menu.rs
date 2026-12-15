@@ -5,8 +5,8 @@
 
 #[cfg(target_os = "macos")]
 pub fn install(app: &tauri::App) -> tauri::Result<()> {
-    use tauri::Emitter;
     use tauri::menu::{Menu, MenuItem, PredefinedMenuItem, Submenu};
+    use tauri::{Emitter, Manager};
 
     let h = app.handle();
     let item =
@@ -36,6 +36,7 @@ pub fn install(app: &tauri::App) -> tauri::Result<()> {
         "File",
         true,
         &[
+            &item("new-window", "New Window", Some("CmdOrCtrl+N"))?,
             &item("new-tab", "New Tab", Some("CmdOrCtrl+T"))?,
             &item("close-tab", "Close Tab", Some("CmdOrCtrl+W"))?,
             &sep()?,
@@ -132,7 +133,21 @@ pub fn install(app: &tauri::App) -> tauri::Result<()> {
         &[&app_menu, &file, &edit, &view, &go, &window],
     )?)?;
     app.on_menu_event(|app, e| {
-        let _ = app.emit("menu", e.id().0.as_str());
+        let id = e.id().0.as_str();
+        if id == "new-window" {
+            let _ = crate::window::new_window(app, None);
+            return;
+        }
+        // Only the window in front acts on a menu command.
+        let focused = app
+            .webview_windows()
+            .into_iter()
+            .find(|(_, w)| w.is_focused().unwrap_or(false))
+            .map(|(label, _)| label);
+        let _ = match focused {
+            Some(label) => app.emit_to(tauri::EventTarget::labeled(label.as_str()), "menu", id),
+            None => app.emit("menu", id),
+        };
     });
     Ok(())
 }

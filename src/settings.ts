@@ -15,6 +15,8 @@ export interface SettingsStore {
   get: () => Settings;
   update: (patch: Partial<Settings>) => void;
   flush: () => Promise<void>;
+  /** Take settings saved by another window, without saving them again. */
+  adopt: (next: Settings) => void;
 }
 
 export function createSettingsStore(initial: Settings, save: (s: Settings) => Promise<unknown> = api.saveSettings, delayMs = 400): SettingsStore {
@@ -33,5 +35,8 @@ export function createSettingsStore(initial: Settings, save: (s: Settings) => Pr
       timer = setTimeout(() => void flush(), delayMs);
     },
     flush,
+    adopt(next) {
+      current = { ...next, openTabs: current.openTabs, activeTab: current.activeTab }; // tabs stay per window
+    },
   };
 }

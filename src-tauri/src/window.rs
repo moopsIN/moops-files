@@ -2,7 +2,8 @@
 //! - macOS: native traffic lights overlaid on our toolbar.
 //! - Windows / Linux: no system frame; the UI draws minimise / maximise / close.
 
-use tauri::{App, WebviewUrl, WebviewWindowBuilder};
+use std::sync::atomic::{AtomicU32, Ordering};
+use tauri::{App, AppHandle, Manager, WebviewUrl, WebviewWindowBuilder};
 
 pub const MAIN_LABEL: &str = "main";
 pub const DEFAULT_SIZE: (f64, f64) = (1280.0, 820.0);
@@ -13,11 +14,51 @@ pub const MIN_SIZE: (f64, f64) = (640.0, 480.0);
 pub const TRAFFIC_LIGHTS: (f64, f64) = (16.0, 32.0); // measured: centres the 14 px buttons on the 60 px toolbar
 
 pub fn create_main(app: &App) -> tauri::Result<()> {
-    let builder = WebviewWindowBuilder::new(app, MAIN_LABEL, WebviewUrl::App("index.html".into()))
+    build(app.handle(), MAIN_LABEL, "index.html".into(), None)
+}
+
+static NEXT_WINDOW: AtomicU32 = AtomicU32::new(2);
+
+/// Another Files by Moops window (⌘N / Ctrl+N), opening `path` if given, cascaded from the focused one.
+pub fn new_window(app: &AppHandle, path: Option<String>) -> tauri::Result<()> {
+    let label = format!("files-{}", NEXT_WINDOW.fetch_add(1, Ordering::Relaxed));
+    // `w=1` marks a second window: it doesn't restore or save the main window's tabs.
+    let url = match path {
+        Some(p) => format!("index.html?w=1&path={}", url_encode(&p)),
+        None => "index.html?w=1".into(),
+    };
+    let near = app
+        .webview_windows()
+        .into_values()
+        .find(|w| w.is_focused().unwrap_or(false))
+        .and_then(|w| {
+            let scale = w.scale_factor().ok()?;
+            w.outer_position().ok().map(|p| p.to_logical::<f64>(scale))
+        });
+    build(app, &label, url, near.map(|p| (p.x + 32.0, p.y + 32.0)))
+}
+
+/// Percent-encode a path for the window URL's query string.
+pub fn url_encode(s: &str) -> String {
+    s.bytes()
+        .map(|b| match b {
+            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'~' | b'/' => {
+                (b as char).to_string()
+            }
+            _ => format!("%{b:02X}"),
+        })
+        .collect()
+}
+
+fn build(app: &AppHandle, label: &str, url: String, at: Option<(f64, f64)>) -> tauri::Result<()> {
+    let builder = WebviewWindowBuilder::new(app, label, WebviewUrl::App(url.into()))
         .title(crate::APP_NAME)
         .inner_size(DEFAULT_SIZE.0, DEFAULT_SIZE.1)
-        .min_inner_size(MIN_SIZE.0, MIN_SIZE.1)
-        .center();
+        .min_inner_size(MIN_SIZE.0, MIN_SIZE.1);
+    let builder = match at {
+        Some((x, y)) => builder.position(x, y),
+        None => builder.center(),
+    };
 
     #[cfg(target_os = "macos")]
     let builder = builder
