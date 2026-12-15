@@ -1,6 +1,7 @@
 // The only place that calls Rust. Types mirror src-tauri/src/{fs_ops,places,error}.rs.
 import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
+import { open as openDialog, save as saveDialog } from "@tauri-apps/plugin-dialog";
 
 export type Kind =
   | "dir" | "img" | "doc" | "pdf" | "code" | "zip" | "audio" | "video" | "sheet" | "disk" | "other";
@@ -52,6 +53,25 @@ export const api = {
   clipboardReadFiles: () => invoke<string[]>("clipboard_read_files"),
   clipboardWriteText: (text: string) => invoke<void>("clipboard_write_text", { text }),
   onMenu: (cb: (id: string) => void): Promise<UnlistenFn> => listen<string>("menu", (e) => cb(e.payload)),
+
+  // Phase 5: settings and themes
+  getSettings: () => invoke<{ settings: Settings; recovered: boolean }>("get_settings"),
+  saveSettings: (settings: Settings) => invoke<Settings>("save_settings", { settings }),
+  listThemes: () => invoke<Theme[]>("list_themes"),
+  saveTheme: (theme: Theme) => invoke<Theme>("save_theme", { theme }),
+  deleteTheme: (name: string) => invoke<void>("delete_theme", { name }),
+  importTheme: (path: string) => invoke<Theme>("import_theme", { path }),
+  exportTheme: (theme: Theme, path: string) => invoke<void>("export_theme", { theme, path }),
+  pickThemeFile: async () => {
+    const p = await openDialog({ title: "Import theme", multiple: false, directory: false, filters: [{ name: "MoopsFiles theme", extensions: ["json"] }] });
+    return typeof p === "string" ? p : null;
+  },
+  pickExportPath: (name: string) =>
+    saveDialog({ title: "Export theme", defaultPath: `${name}.moopstheme.json`, filters: [{ name: "MoopsFiles theme", extensions: ["json"] }] }),
+  pickFolder: async () => {
+    const p = await openDialog({ title: "Choose start folder", directory: true, multiple: false });
+    return typeof p === "string" ? p : null;
+  },
 };
 
 export type TransferMode = "copy" | "move";
@@ -72,4 +92,31 @@ export function friendlyError(e: AppError): string {
     case "cancelled": return "Cancelled.";
     default: return e.message;
   }
+}
+
+export interface Theme {
+  name: string;
+  ground: string;
+  pastels: string[]; // exactly 5
+  accent: string;
+  folder: string;
+  radius: number; // 0–24
+  shadow: number; // 0–6
+}
+
+export type Appearance = "auto" | "light" | "dark";
+
+export interface Settings {
+  version: number;
+  appearance: Appearance;
+  theme: Theme;
+  defaultView: "grid" | "list" | "compact";
+  defaultSize: number;
+  startFolder: "home" | "last" | "custom";
+  customFolder: string | null;
+  lastFolder: string | null;
+  showHidden: boolean;
+  confirmTrash: boolean;
+  tags: Record<string, string>;
+  pins: string[];
 }
