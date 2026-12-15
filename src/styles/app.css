@@ -300,19 +300,17 @@ dt { color: var(--mute); } dd { font-weight: 600; text-align: right; overflow-wr
 /* ---------- folder notes (right column): lined paper ---------- */
 .linkbtn { border: 0; background: none; padding: 2px 0; font-size: 13px; font-weight: 700; color: var(--ink); text-decoration: underline 2px var(--acc); text-underline-offset: 3px; cursor: pointer; }
 .linkbtn:hover { color: var(--acc); }
-/* The whole card is one sheet of paper: warm sheet, a red margin line down the card,
-   ruled lines under the writing. Header and footer sit right of the margin, like a notepad. */
+/* The whole card is one sheet of paper: warm sheet with ruled lines under the writing. */
 .info > .card.notes {
-  --sheet: #fffbea; --rule: #c9d7ec; --margin: #ef9a9a; --ink-paper: #2b2a26; --mute-paper: #6b665b;
-  flex: 1; min-height: 190px; display: flex; flex-direction: column; padding: 14px 14px 12px 14px;
+  --sheet: #fffbea; --rule: #c9d7ec; --ink-paper: #2b2a26; --mute-paper: #6b665b;
+  flex: 1; min-height: 190px; display: flex; flex-direction: column; padding: 14px 16px 12px;
   background-color: var(--sheet);
-  background-image: linear-gradient(90deg, transparent 38px, var(--margin) 38px, var(--margin) 39.5px, transparent 39.5px);
   color: var(--ink-paper);
 }
-.notes h2 { margin: 0 0 6px; padding-left: 34px; color: var(--mute-paper); }
+.notes h2 { margin: 0 0 6px; color: var(--mute-paper); }
 .paper {
   flex: 1; min-height: 96px; width: 100%; resize: none; display: block;
-  padding: 0 4px 0 34px; border: 0; border-radius: 0; box-shadow: none; outline: 0;
+  padding: 0; border: 0; border-radius: 0; box-shadow: none; outline: 0;
   font-size: 14px; line-height: 24px; color: var(--ink-paper);
   background: transparent repeating-linear-gradient(to bottom, transparent 0 23px, var(--rule) 23px 24px) 0 -3px;
   background-attachment: local;
@@ -322,11 +320,11 @@ dt { color: var(--mute); } dd { font-weight: 600; text-align: right; overflow-wr
 .info > .card.notes { transition: box-shadow 0.15s; }
 .info > .card.notes:focus-within { box-shadow: var(--d) var(--d) 0 var(--acc); }
 .paper:disabled { cursor: default; }
-.notes .nfoot { padding-left: 34px; color: var(--mute-paper); }
+.notes .nfoot { color: var(--mute-paper); }
 .nstat:not(:empty)::before { content: " · "; }
-:root[data-theme="dark"] .info > .card.notes { --sheet: #2f2c24; --rule: #ffffff1e; --margin: #e0787866; --ink-paper: #f2efe6; --mute-paper: #b3ad9f; }
+:root[data-theme="dark"] .info > .card.notes { --sheet: #2f2c24; --rule: #ffffff1e; --ink-paper: #f2efe6; --mute-paper: #b3ad9f; }
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) .info > .card.notes { --sheet: #2f2c24; --rule: #ffffff1e; --margin: #e0787866; --ink-paper: #f2efe6; --mute-paper: #b3ad9f; }
+  :root:not([data-theme="light"]) .info > .card.notes { --sheet: #2f2c24; --rule: #ffffff1e; --ink-paper: #f2efe6; --mute-paper: #b3ad9f; }
 }
 .nfoot { display: flex; justify-content: space-between; gap: 8px; margin-top: 8px; font-size: 12.5px; color: var(--mute); }
 .nwhere { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
