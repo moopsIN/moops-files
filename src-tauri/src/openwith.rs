@@ -20,8 +20,11 @@ pub struct AppChoice {
 /// "list": we show the apps in a submenu. "picker": the OS shows its own chooser (Windows).
 pub const MODE: &str = if cfg!(windows) { "picker" } else { "list" };
 
+// Windows uses the system picker, so these only run on macOS and Linux (and in tests).
+#[cfg_attr(windows, allow(dead_code))]
 const MAX_APPS: usize = 24;
 
+#[cfg_attr(windows, allow(dead_code))]
 fn sort_and_trim(mut v: Vec<AppChoice>) -> Vec<AppChoice> {
     v.sort_by(|a, b| {
         b.is_default
