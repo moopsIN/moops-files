@@ -7,7 +7,7 @@ export const DEFAULT_SETTINGS: Settings = {
   startFolder: "home", customFolder: null, lastFolder: null, showHidden: false, confirmTrash: false, showMascot: true, sidebarCollapsed: false, closedGroups: [],
   defaultSort: "name", sortDescending: false, foldersFirst: true, openOn: "double", dateFormat: "short", sizeUnits: "binary",
   showExtensions: true, watchFolders: true, hiddenPlaces: [], placeOrder: [], showDrives: true,
-  motion: "system", density: "comfortable", menuFile: [], menuFolder: [], menuHidden: [], terminal: "auto",
+  motion: "system", density: "comfortable", menuFile: [], menuFolder: [], menuHidden: [], terminal: "auto", reopenTabs: true, openTabs: [], activeTab: 0, 
   tags: {}, pins: [],
 };
 

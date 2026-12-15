@@ -182,6 +182,9 @@ export interface Settings {
   menuFolder: string[];
   menuHidden: string[];
   terminal: string;
+  reopenTabs: boolean;
+  openTabs: string[];
+  activeTab: number;
   tags: Record<string, string>;
   pins: string[];
 }

@@ -156,6 +156,12 @@ pub struct Settings {
     pub menu_hidden: Vec<String>,
     /// Preferred terminal app, or "auto".
     pub terminal: String,
+    // ---- tabs (Phase 9) ----
+    /// Reopen the tabs from last time when the app starts.
+    pub reopen_tabs: bool,
+    /// Folders open in tabs, in order (saved as they change).
+    pub open_tabs: Vec<String>,
+    pub active_tab: u32,
     pub tags: BTreeMap<String, String>,
     pub pins: Vec<String>,
 }
@@ -193,6 +199,9 @@ impl Default for Settings {
             menu_folder: Vec::new(),
             menu_hidden: Vec::new(),
             terminal: "auto".into(),
+            reopen_tabs: true,
+            open_tabs: Vec::new(),
+            active_tab: 0,
             tags: BTreeMap::new(),
             pins: Vec::new(),
         }
@@ -268,6 +277,12 @@ impl Settings {
             || self.terminal.chars().any(|c| c.is_control())
         {
             self.terminal = d.terminal.clone();
+        }
+        self.open_tabs
+            .retain(|p| !p.is_empty() && p.len() <= 4096 && !p.contains('\0'));
+        self.open_tabs.truncate(30);
+        if self.active_tab as usize >= self.open_tabs.len() {
+            self.active_tab = 0;
         }
         self.theme = self.theme.repaired();
         self.version = 1;
@@ -464,6 +479,23 @@ mod tests {
         fs::write(&f, "not json").unwrap();
         assert!(import_all(&f).is_err());
         assert_eq!(file_path(d.path()), d.path().join("settings.json"));
+    }
+
+    #[test]
+    fn tabs_are_kept_within_limits() {
+        let d = tempdir().unwrap();
+        let (s, _) = load(d.path());
+        assert!(s.reopen_tabs && s.open_tabs.is_empty());
+        let mut many: Vec<String> = (0..40).map(|i| format!("/f{i}")).collect();
+        many.push(String::new());
+        fs::write(
+            d.path().join("settings.json"),
+            serde_json::json!({ "openTabs": many, "activeTab": 99 }).to_string(),
+        )
+        .unwrap();
+        let (s, _) = load(d.path());
+        assert_eq!(s.open_tabs.len(), 30);
+        assert_eq!(s.active_tab, 0);
     }
 
     #[test]
