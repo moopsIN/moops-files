@@ -249,6 +249,17 @@ dt { color: var(--mute); } dd { font-weight: 600; text-align: right; overflow-wr
 .loading::before { content: ""; width: 14px; height: 14px; border: 2.5px solid var(--hair); border-top-color: var(--acc); border-radius: 50%; animation: spin 0.8s linear infinite; }
 @keyframes spin { to { transform: rotate(1turn); } }
 @media (prefers-reduced-motion: reduce) { .loading::before { border-top-color: var(--hair); background: var(--acc); } }
+.motion-reduce .loading::before { border-top-color: var(--hair); background: var(--acc); }
+
+/* Settings → Appearance → Density: compact trims heights and gaps. */
+.dense .nav button { min-height: 32px; font-size: 14px; }
+.dense .grph { min-height: 26px; }
+.dense .list .it { padding-top: 1px; padding-bottom: 1px; }
+.dense .files.grid { gap: 6px 4px; }
+.dense .bar { padding-top: 6px; padding-bottom: 6px; }
+.dense .card { padding: 12px; }
+.dense .info { gap: 8px; }
+.nav[hidden] { display: none; }
 
 /* ---------- recent actions (right column) ---------- */
 .info > .actc { flex: 1; min-height: 0; overflow: auto; }

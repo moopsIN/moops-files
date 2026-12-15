@@ -1,10 +1,10 @@
 // App controller: state, rendering and input for browsing folders.
-import { api, asAppError, friendlyError, type AppError, type Entry, type Places, type TransferMode } from "./api";
+import { api, asAppError, friendlyError, type AppError, type Entry, type Places, type Settings, type TransferMode } from "./api";
 
 /** The Trash, shown as a virtual location on Windows/Linux. */
 const TRASH = "trash:";
 import {
-  clickSelect, crumbs, emptySelection, filterEntries, formatDate, formatSize, moveSelection,
+  clickSelect, crumbs, displayName, emptySelection, filterEntries, formatDate, formatSize, moveSelection,
   parentPath, pruneSelection, selectAll, sortEntries, type Selection, type SortKey,
 } from "./logic";
 import type { Os } from "./platform";
@@ -16,6 +16,7 @@ import { BADGES, binIcon, driveIcon, esc, type Emblem, fileIcon, folderIcon, KIN
 import { confirmDialog } from "./ui/confirm";
 import { moops } from "./ui/mascot";
 import { closeMenu, isMenuOpen, openMenu, type MenuEntry } from "./ui/contextmenu";
+import { arrangeMenu } from "./menuconfig";
 import { showProgress, type ProgressCard } from "./ui/progress";
 import { createVirtualWindow, type VirtualWindow } from "./ui/virtual";
 import { SIDE_GROUPS, type Frame, type SideGroup, type View } from "./ui/shell";
@@ -73,6 +74,9 @@ export function startApp(frame: Frame, os: Os, toast: Toast, store: SettingsStor
   void api.openWithMode().then((m) => { openWithMode = m; }, () => {});
   let menuAt = { x: 0, y: 0 }; // where the last right-click menu opened, for follow-up menus
   const inTrash = () => S.path === TRASH;
+  /** Sizes and dates in the units and style chosen in Settings. */
+  const fmtSize = (b: number) => formatSize(b, store.get().sizeUnits);
+  const fmtDate = (ms: number) => formatDate(ms, store.get().dateFormat);
 
   /** List a folder, or the Trash (as Entries keyed by trash id). */
   async function listPath(path: string): Promise<Entry[]> {
@@ -132,7 +136,7 @@ export function startApp(frame: Frame, os: Os, toast: Toast, store: SettingsStor
     files.focus({ preventScroll: true });
     updateStorage();
     if (path !== TRASH) {
-      void api.watch(path).catch(() => {}); // live updates are a bonus; browsing works without them
+      if (store.get().watchFolders) void api.watch(path).catch(() => {}); // live updates are a bonus; browsing works without them
       store.update({ lastFolder: path });
     }
     if (how !== "none") moops("open");
@@ -194,7 +198,7 @@ export function startApp(frame: Frame, os: Os, toast: Toast, store: SettingsStor
 
   // ---------- derived + render ----------
   function refresh(enter: boolean) {
-    S.visible = sortEntries(filterEntries(S.entries, { hidden: S.hidden, query: S.q }), S.sort, S.dir);
+    S.visible = sortEntries(filterEntries(S.entries, { hidden: S.hidden, query: S.q }), S.sort, S.dir, store.get().foldersFirst);
     byPath.clear();
     S.visible.forEach((e) => byPath.set(e.path, e));
     S.sel = pruneSelection(S.sel, S.visible.map((e) => e.path));
@@ -207,7 +211,8 @@ export function startApp(frame: Frame, os: Os, toast: Toast, store: SettingsStor
   function renderSidebar() {
     const p = S.places;
     if (!p) return;
-    $("#places").innerHTML = p.places.map((pl) =>
+    const st = store.get();
+    $("#places").innerHTML = orderPlaces(p.places, st.placeOrder).filter((pl) => !st.hiddenPlaces.includes(pl.id)).map((pl) =>
       `<button data-go="${esc(pl.path)}" class="${S.path === pl.path ? "on" : ""}" title="${esc(pl.path)}">${folderIcon(PLACE_FILLS[pl.id] ?? "var(--p2)", PLACE_EMBLEMS[pl.id])}<span>${esc(pl.label)}</span></button>`,
     ).join("");
     const pinHtml = pins.map((pp) =>
@@ -215,9 +220,11 @@ export function startApp(frame: Frame, os: Os, toast: Toast, store: SettingsStor
     ).join("");
     $("#pins").innerHTML = pinHtml;
     $("#grp-pins").hidden = !pins.length;
+    $("#trash").hidden = st.hiddenPlaces.includes("trash");
+    $("#grp-drives").hidden = !st.showDrives;
     $("#trash").innerHTML = `<button data-trash class="${inTrash() ? "on" : ""}" title="Trash">${binIcon}<span>Trash</span></button>`;
     $("#drives").innerHTML = p.drives.map((d) =>
-      `<button data-go="${esc(d.path)}" class="${S.path === d.path ? "on" : ""}" title="${esc(d.path)}">${driveIcon(d.removable ? "usb" : d.network ? "network" : "main")}<span>${esc(d.name)}</span><em>${esc(formatSize(d.available))}</em></button>`,
+      `<button data-go="${esc(d.path)}" class="${S.path === d.path ? "on" : ""}" title="${esc(d.path)}">${driveIcon(d.removable ? "usb" : d.network ? "network" : "main")}<span>${esc(d.name)}</span><em>${esc(fmtSize(d.available))}</em></button>`,
     ).join("");
     $("#side .grp:not(.closed) .nav button.on")?.scrollIntoView({ block: "nearest" });
   }
@@ -241,6 +248,12 @@ export function startApp(frame: Frame, os: Os, toast: Toast, store: SettingsStor
     const h = (e.target as Element).closest<HTMLElement>(".grph");
     if (h) toggleGroup(h.closest<HTMLElement>(".grp")!.dataset.grp as SideGroup);
   });
+
+  /** Places in the user's order (Settings → Sidebar); ones not in the saved order keep their usual place after. */
+  function orderPlaces<T extends { id: string }>(list: readonly T[], order: readonly string[]): T[] {
+    const rank = (id: string) => { const i = order.indexOf(id); return i < 0 ? order.length + list.findIndex((x) => x.id === id) : i; };
+    return [...list].sort((a, b) => rank(a.id) - rank(b.id));
+  }
 
   function renderBar() {
     const home = S.places?.home ?? "";
@@ -280,8 +293,8 @@ export function startApp(frame: Frame, os: Os, toast: Toast, store: SettingsStor
 
   const itemHtml = (e: Entry, i: number) =>
     `<div class="it${S.sel.set.has(e.path) ? " sel" : ""}${e.hidden ? " hid" : ""}${clip?.mode === "cut" && clip.paths.includes(e.path) ? " cut" : ""}${fresh.has(e.path) ? " fresh" : ""}" data-p="${esc(e.path)}" style="--i:${Math.min(i, 30)}">` +
-    `<span class="hd"><span class="ic">${iconFor(e)}${badgesFor(e)}</span><span class="nm">${esc(e.name)}</span></span>` +
-    `<span class="k">${KINDS[e.kind].label}</span><span class="sz">${e.kind === "dir" ? "—" : formatSize(e.size)}</span><span class="dt">${formatDate(e.modified)}</span>${tags[e.path] ? `<i class="tag" style="background:${esc(tags[e.path])}"></i>` : ""}</div>`;
+    `<span class="hd"><span class="ic">${iconFor(e)}${badgesFor(e)}</span><span class="nm">${esc(displayName(e.name, e.kind === "dir", store.get().showExtensions))}</span></span>` +
+    `<span class="k">${KINDS[e.kind].label}</span><span class="sz">${e.kind === "dir" ? "—" : fmtSize(e.size)}</span><span class="dt">${fmtDate(e.modified)}</span>${tags[e.path] ? `<i class="tag" style="background:${esc(tags[e.path])}"></i>` : ""}</div>`;
 
   function renderFiles(enter: boolean) {
     const token = ++renderToken;
@@ -352,11 +365,11 @@ export function startApp(frame: Frame, os: Os, toast: Toast, store: SettingsStor
     if (inTrash() && sel.length === 1) {
       const e = sel[0];
       c.innerHTML = `<h2>In the Trash</h2><div class="ttl">${esc(e.name)}</div>
-        <dl>${row("Kind", KINDS[e.kind].label)}${row("Size", e.kind === "dir" ? "—" : formatSize(e.size))}${row("Deleted", formatDate(e.modified))}${row("From", trashOrigin.get(e.path) ?? "—")}</dl>`;
+        <dl>${row("Kind", KINDS[e.kind].label)}${row("Size", e.kind === "dir" ? "—" : fmtSize(e.size))}${row("Deleted", fmtDate(e.modified))}${row("From", trashOrigin.get(e.path) ?? "—")}</dl>`;
     } else if (sel.length === 1) {
       const e = sel[0];
       c.innerHTML = `<h2>Selection</h2><div class="ttl">${esc(e.name)}</div>
-        <dl>${row("Kind", KINDS[e.kind].label + (e.isSymlink ? " (link)" : "") + (e.readonly ? " · read-only" : ""))}${row("Size", e.kind === "dir" ? "…" : formatSize(e.size))}${row("Modified", formatDate(e.modified))}</dl>`;
+        <dl>${row("Kind", KINDS[e.kind].label + (e.isSymlink ? " (link)" : "") + (e.readonly ? " · read-only" : ""))}${row("Size", e.kind === "dir" ? "…" : fmtSize(e.size))}${row("Modified", fmtDate(e.modified))}</dl>`;
       if (e.kind === "dir") {
         api.countItems(e.path).then(
           (n) => { if (token === infoToken) c.querySelectorAll("dd")[1].textContent = `${n} ${n === 1 ? "item" : "items"}`; },
@@ -367,15 +380,15 @@ export function startApp(frame: Frame, os: Os, toast: Toast, store: SettingsStor
       const total = sel.reduce((a, e) => a + e.size, 0);
       const folders = sel.filter((e) => e.kind === "dir").length;
       c.innerHTML = `<h2>Selection</h2><div class="ttl">${sel.length} items selected</div>
-        <dl>${row("Files size", formatSize(total))}${row("Folders", String(folders))}</dl>`;
+        <dl>${row("Files size", fmtSize(total))}${row("Folders", String(folders))}</dl>`;
     } else if (inTrash()) {
       c.innerHTML = `<h2>Trash</h2><div class="ttl">Trash</div>
-        <dl>${row("Items", String(S.visible.length))}${row("Files size", formatSize(S.visible.reduce((a, e) => a + e.size, 0)))}</dl>`;
+        <dl>${row("Items", String(S.visible.length))}${row("Files size", fmtSize(S.visible.reduce((a, e) => a + e.size, 0)))}</dl>`;
     } else {
       const name = crumbs(S.path, S.places?.home ?? "", S.os).at(-1)?.label ?? S.path;
       const files = S.visible.filter((e) => e.kind !== "dir");
       c.innerHTML = `<h2>This folder</h2><div class="ttl">${esc(name)}</div>
-        <dl>${row("Items", String(S.visible.length))}${row("Files size", formatSize(files.reduce((a, e) => a + e.size, 0)))}${row("Where", S.path)}</dl>`;
+        <dl>${row("Items", String(S.visible.length))}${row("Files size", fmtSize(files.reduce((a, e) => a + e.size, 0)))}${row("Where", S.path)}</dl>`;
     }
   }
 
@@ -389,7 +402,7 @@ export function startApp(frame: Frame, os: Os, toast: Toast, store: SettingsStor
     const used = d.total - d.available;
     const pct = d.total ? Math.round((used / d.total) * 100) : 0;
     c.innerHTML = `<h2>Storage <span class="pill">${esc(d.name)}</span></h2>
-      <div class="big">${esc(formatSize(used))}<small>of ${esc(formatSize(d.total))} used · ${esc(formatSize(d.available))} free</small></div>
+      <div class="big">${esc(fmtSize(used))}<small>of ${esc(fmtSize(d.total))} used · ${esc(fmtSize(d.available))} free</small></div>
       <div class="meter" role="meter" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100" aria-label="Used space"><i style="width:${pct}%;background:${pct > 90 ? "var(--acc)" : "var(--p5)"}"></i></div>
       <p class="note">${pct}% full</p>`;
   }
@@ -464,8 +477,13 @@ export function startApp(frame: Frame, os: Os, toast: Toast, store: SettingsStor
     }
     S.sel = clickSelect(S.sel, S.visible.map((x) => x.path), el.dataset.p!, { toggle: e.metaKey || e.ctrlKey, range: e.shiftKey });
     syncSelection();
+    // Settings → General → "Open items with a single click".
+    const plain = !(e.metaKey || e.ctrlKey || e.shiftKey || e.altKey);
+    const entry = byPath.get(el.dataset.p!);
+    if (plain && entry && store.get().openOn === "single") open(entry);
   });
   files.addEventListener("dblclick", (e) => {
+    if (store.get().openOn === "single") return;
     const el = (e.target as Element).closest<HTMLElement>(".it");
     const entry = el && byPath.get(el.dataset.p!);
     if (entry) open(entry);
@@ -489,10 +507,19 @@ export function startApp(frame: Frame, os: Os, toast: Toast, store: SettingsStor
   function toggleHidden() { S.hidden = !S.hidden; store.update({ showHidden: S.hidden }); refresh(false); }
 
   /** Settings changed in the panel that affect what's on screen right now. */
-  function applySettings() {
+  /** Settings changed (quick panel or Settings page): bring the screen in line. `patch` says what changed. */
+  function applySettings(patch: Partial<Settings> = {}) {
     const st = store.get();
-    if (S.hidden !== st.showHidden) { S.hidden = st.showHidden; refresh(false); }
-    document.documentElement.classList.toggle("no-moops", !st.showMascot);
+    S.hidden = st.showHidden;
+    if ("defaultSort" in patch || "sortDescending" in patch) { S.sort = st.defaultSort; S.dir = st.sortDescending ? -1 : 1; }
+    if ("watchFolders" in patch && st.watchFolders && S.path !== TRASH && S.path) void api.watch(S.path).catch(() => {});
+    if ("recentActions" in patch) { activity.length = Math.min(activity.length, st.recentActions); }
+    const html = document.documentElement.classList;
+    html.toggle("no-moops", !st.showMascot);
+    html.toggle("motion-reduce", st.motion === "reduce");
+    html.toggle("dense", st.density === "compact");
+    frame.toggleSide(st.sidebarCollapsed);
+    if (S.path) { refresh(false); updateStorage(); renderActivity(); }
   }
 
   function columns(): number {
@@ -589,7 +616,7 @@ export function startApp(frame: Frame, os: Os, toast: Toast, store: SettingsStor
   /** Run a long job (copy, move, compress, extract) with a progress card and Cancel. */
   async function runOp<T>(verb: string, what: string, job: (id: number) => Promise<T>): Promise<T | null> {
     const id = ++opId;
-    progressCards.set(id, showProgress(`${verb} ${what}`, () => void api.cancelOp(id)));
+    progressCards.set(id, showProgress(`${verb} ${what}`, () => void api.cancelOp(id), undefined, fmtSize));
     try {
       const started = Date.now();
       const out = await job(id);
@@ -822,7 +849,7 @@ export function startApp(frame: Frame, os: Os, toast: Toast, store: SettingsStor
   }
 
   // Another app changed the open folder: refresh in place, keeping the selection.
-  void api.onDirChanged((p) => { if (p === S.path && !renaming) void reload(); }).catch(() => {});
+  void api.onDirChanged((p) => { if (p === S.path && !renaming && store.get().watchFolders) void reload(); }).catch(() => {});
 
   // ---------- Open with… ----------
   async function openWithMenu() {
@@ -856,12 +883,11 @@ export function startApp(frame: Frame, os: Os, toast: Toast, store: SettingsStor
   interface LogEntry { id: number; text: string; at: number; undo?: () => Promise<void>; undone?: boolean }
   const activity: LogEntry[] = [];
   let logId = 0;
-  const MAX_LOG = 6;
 
   /** Remember an action for the Recent actions list; `undo` makes it undoable (session only). */
   function record(text: string, undo?: () => Promise<void>) {
     activity.unshift({ id: ++logId, text, at: Date.now(), undo });
-    activity.length = Math.min(activity.length, MAX_LOG);
+    activity.length = Math.min(activity.length, store.get().recentActions);
     renderActivity();
   }
 
@@ -1048,52 +1074,52 @@ export function startApp(frame: Frame, os: Os, toast: Toast, store: SettingsStor
     const one = sel.length === 1;
     const folder = one && sel[0].kind === "dir";
     const tagged = sel.length > 0 && sel.every((x) => tags[x.path]);
-    return [
-      { id: "open", label: "Open", shortcut: sc("open"), disabled: !one },
-      { id: "open-with", label: "Open with…", disabled: !one || (sel[0]?.kind === "dir" && openWithMode === "list") },
-      { id: "reveal", label: revealLabel(S.os), shortcut: sc("reveal") },
-      { id: "terminal", label: "Open in Terminal", shortcut: sc("terminal") },
-      { sep: true },
-      { id: "cut", label: "Cut", shortcut: sc("cut") },
-      { id: "copy", label: "Copy", shortcut: sc("copy") },
-      { id: "paste", label: "Paste", shortcut: sc("paste") },
-      { id: "duplicate", label: "Duplicate", shortcut: sc("duplicate") },
+    // Keyed items; Settings → Right-click menu decides their order and which ones show.
+    const items = new Map<string, MenuEntry[]>([
+      ["open", [{ id: "open", label: "Open", shortcut: sc("open"), disabled: !one }]],
+      ["open-with", [{ id: "open-with", label: "Open with…", disabled: !one || (sel[0]?.kind === "dir" && openWithMode === "list") }]],
+      ["reveal", [{ id: "reveal", label: revealLabel(S.os), shortcut: sc("reveal") }]],
+      ["terminal", [{ id: "terminal", label: "Open in Terminal", shortcut: sc("terminal") }]],
+      ["cut", [{ id: "cut", label: "Cut", shortcut: sc("cut") }]],
+      ["copy", [{ id: "copy", label: "Copy", shortcut: sc("copy") }]],
+      ["paste", [{ id: "paste", label: "Paste", shortcut: sc("paste") }]],
+      ["duplicate", [{ id: "duplicate", label: "Duplicate", shortcut: sc("duplicate") }]],
       // Create zip everywhere; tar.gz too on Linux (decided 2026-12-15).
-      ...(S.os === "linux"
+      ["compress", S.os === "linux"
         ? [{ id: "compress:zip", label: "Compress to .zip" }, { id: "compress:targz", label: "Compress to .tar.gz" }]
-        : [{ id: "compress:zip", label: sel.length > 1 ? `Compress ${sel.length} items` : "Compress" }]),
-      ...(sel.some((x) => x.kind !== "dir" && isArchive(x.name)) ? [{ id: "extract", label: "Extract here" }] : []),
-      { id: "rename", label: "Rename", shortcut: sc("rename"), disabled: !one },
-      { sep: true },
-      {
+        : [{ id: "compress:zip", label: sel.length > 1 ? `Compress ${sel.length} items` : "Compress" }]],
+      ["extract", sel.some((x) => x.kind !== "dir" && isArchive(x.name)) ? [{ id: "extract", label: "Extract here" }] : []],
+      ["rename", [{ id: "rename", label: "Rename", shortcut: sc("rename"), disabled: !one }]],
+      ["tag", [{
         label: "Tag",
         chips: [
           ...TAG_COLORS.map((c, i) => ({ id: `tag:${c}`, color: c, aria: `Tag colour ${i + 1}`, on: sel.every((x) => tags[x.path] === c) })),
           ...(tagged ? [{ id: "tag:none", label: "None", aria: "Remove tag" }] : []),
         ],
-      },
-      { id: "pin", label: folder && pins.includes(sel[0].path) ? "Unpin from sidebar" : "Pin to sidebar", disabled: !folder },
-      { id: "copy-path", label: sel.length > 1 ? "Copy paths" : "Copy path", shortcut: sc("copy-path") },
-      { sep: true },
-      { id: "trash", label: "Move to Trash", shortcut: sc("trash"), danger: true },
-      { id: "delete-forever", label: "Delete forever…", shortcut: sc("delete-forever"), danger: true },
-    ];
+      }]],
+      ["pin", [{ id: "pin", label: folder && pins.includes(sel[0].path) ? "Unpin from sidebar" : "Pin to sidebar", disabled: !folder }]],
+      ["copy-path", [{ id: "copy-path", label: sel.length > 1 ? "Copy paths" : "Copy path", shortcut: sc("copy-path") }]],
+      ["trash", [{ id: "trash", label: "Move to Trash", shortcut: sc("trash"), danger: true }]],
+      ["delete-forever", [{ id: "delete-forever", label: "Delete forever…", shortcut: sc("delete-forever"), danger: true }]],
+    ]);
+    const st = store.get();
+    return arrangeMenu("file", items, st.menuFile, st.menuHidden);
   }
   function folderMenu(): MenuEntry[] {
     if (inTrash()) return trashMenu();
-    return [
-      { id: "new-folder", label: "New folder", shortcut: sc("new-folder"), disabled: !!S.error },
-      { id: "new-file", label: "New file", shortcut: sc("new-file"), disabled: !!S.error },
-      { id: "paste", label: "Paste", shortcut: sc("paste"), disabled: !!S.error },
-      { sep: true },
-      { id: "hidden", label: "Show hidden files", shortcut: sc("hidden"), checked: S.hidden },
-      { sep: true },
-      { id: "refresh", label: "Refresh", shortcut: sc("refresh") },
-      { id: "reveal-folder", label: revealLabel(S.os) },
-      { id: "terminal", label: "Open in Terminal", shortcut: sc("terminal") },
-      { id: "pin", label: pins.includes(S.path) ? "Unpin this folder" : "Pin this folder" },
-      { id: "copy-path", label: "Copy path" },
-    ];
+    const items = new Map<string, MenuEntry[]>([
+      ["new-folder", [{ id: "new-folder", label: "New folder", shortcut: sc("new-folder"), disabled: !!S.error }]],
+      ["new-file", [{ id: "new-file", label: "New file", shortcut: sc("new-file"), disabled: !!S.error }]],
+      ["paste", [{ id: "paste", label: "Paste", shortcut: sc("paste"), disabled: !!S.error }]],
+      ["hidden", [{ id: "hidden", label: "Show hidden files", shortcut: sc("hidden"), checked: S.hidden }]],
+      ["refresh", [{ id: "refresh", label: "Refresh", shortcut: sc("refresh") }]],
+      ["reveal-folder", [{ id: "reveal-folder", label: revealLabel(S.os) }]],
+      ["terminal", [{ id: "terminal", label: "Open in Terminal", shortcut: sc("terminal") }]],
+      ["pin", [{ id: "pin", label: pins.includes(S.path) ? "Unpin this folder" : "Pin this folder" }]],
+      ["copy-path", [{ id: "copy-path", label: "Copy path" }]],
+    ]);
+    const st = store.get();
+    return arrangeMenu("folder", items, st.menuFolder, st.menuHidden);
   }
 
   files.addEventListener("contextmenu", (e) => {
@@ -1132,7 +1158,9 @@ export function startApp(frame: Frame, os: Os, toast: Toast, store: SettingsStor
   }
 
   // ---------- start ----------
-  S.hidden = store.get().showHidden;
+  applySettings();
+  S.sort = store.get().defaultSort;
+  S.dir = store.get().sortDescending ? -1 : 1;
   renderActivity();
   api.places().then(
     async (p) => {

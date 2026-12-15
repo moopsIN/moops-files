@@ -6,7 +6,7 @@ export interface ProgressCard {
   close: () => void;
 }
 
-export function showProgress(label: string, onCancel: () => void, delayMs = 300): ProgressCard {
+export function showProgress(label: string, onCancel: () => void, delayMs = 300, size: (b: number) => string = formatSize): ProgressCard {
   const el = document.createElement("div");
   el.className = "card progress";
   el.setAttribute("role", "status");
@@ -23,7 +23,7 @@ export function showProgress(label: string, onCancel: () => void, delayMs = 300)
     update(done, total, name) {
       const pct = total ? Math.min(100, Math.round((done / total) * 100)) : 0;
       bar.style.width = `${pct}%`;
-      sub.textContent = total ? `${formatSize(done)} of ${formatSize(total)}${name ? ` · ${name}` : ""}` : name;
+      sub.textContent = total ? `${size(done)} of ${size(total)}${name ? ` · ${name}` : ""}` : name;
     },
     close() {
       clearTimeout(timer);

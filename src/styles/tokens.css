@@ -69,3 +69,5 @@
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+/* Settings → Appearance → Motion: "Reduce" works even when the system setting is off. */
+:root.motion-reduce *, :root.motion-reduce *::before, :root.motion-reduce *::after { animation: none !important; transition: none !important; }
