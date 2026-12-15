@@ -31,6 +31,7 @@
   --paper: #ffffff;   /* cards */
   --field: #ffffff;   /* buttons, inputs */
   --soft: #f6f4f1;    /* search, quiet fills */
+  --raised: color-mix(in srgb, var(--g) 55%, #fff); /* floating panels: a tint of the theme ground */
   --hair: #1414141f;
   --tint: color-mix(in srgb, var(--acc) 9%, #fff);
 
@@ -49,6 +50,7 @@
     --bg: #17161c; --ink: #f1eee8; --line: #8b8899; --mute: #f1eee8a6; --sh: #000;
     --paper: #24222c; --field: #2f2d38; --soft: #2b2933; --hair: #f1eee81f;
     --tint: color-mix(in srgb, var(--acc) 18%, #24222c);
+    --raised: color-mix(in srgb, var(--acc) 7%, #302d3b);
   }
 }
 :root[data-theme="dark"] {
@@ -56,10 +58,12 @@
   --bg: #17161c; --ink: #f1eee8; --line: #8b8899; --mute: #f1eee8a6; --sh: #000;
   --paper: #24222c; --field: #2f2d38; --soft: #2b2933; --hair: #f1eee81f;
   --tint: color-mix(in srgb, var(--acc) 18%, #24222c);
+  --raised: color-mix(in srgb, var(--acc) 7%, #302d3b);
 }
 /* Very old engines without color-mix(): a plain light tint. */
 @supports not (color: color-mix(in srgb, red 50%, blue)) {
-  :root { --tint: #fff0f4; }
+  :root { --tint: #fff0f4; --raised: #fff5ee; }
+  :root[data-theme="dark"] { --raised: #302d3b; }
 }
 
 @media (prefers-reduced-motion: reduce) {
