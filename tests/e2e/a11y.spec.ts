@@ -61,3 +61,25 @@ test("confirm dialog has no violations", async ({ page }) => {
   await expect(page.getByRole("alertdialog")).toBeVisible();
   expect(await scan(page, ".modal")).toEqual([]);
 });
+
+test("every Settings section has no violations (light), and two in dark", async ({ page }) => {
+  test.setTimeout(90_000);
+  await page.keyboard.press("ControlOrMeta+Comma");
+  const sections = ["General", "Files & folders", "Sidebar", "Appearance", "Right-click menu", "System", "Shortcuts", "Advanced", "About"];
+  const found: Record<string, unknown> = {};
+  for (const name of sections) {
+    await page.locator("#setnav").getByRole("tab", { name }).click();
+    const v = await scan(page);
+    if (v.length) found[name] = v;
+  }
+  await page.emulateMedia({ colorScheme: "dark" });
+  for (const name of ["General", "Right-click menu"]) {
+    await page.locator("#setnav").getByRole("tab", { name }).click();
+    const v = await scan(page);
+    if (v.length) found[`${name} (dark)`] = v;
+  }
+  await page.locator("#setnav").getByRole("searchbox").fill("show");
+  const v = await scan(page);
+  if (v.length) found.search = v;
+  expect(found).toEqual({});
+});
