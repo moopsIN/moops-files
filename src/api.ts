@@ -73,6 +73,13 @@ export const api = {
     saveDialog({ title: "Export theme", defaultPath: `${name}.moopstheme.json`, filters: [{ name: "MoopsFiles theme", extensions: ["json"] }] }),
   markReady: () => invoke<void>("mark_ready"),
   openTerminal: (path: string) => invoke<string>("open_terminal", { path }),
+  openWithMode: () => invoke<"list" | "picker">("open_with_mode"),
+  appsFor: (path: string) => invoke<AppChoice[]>("apps_for", { path }),
+  openWith: (path: string, app: string) => invoke<void>("open_with", { path, app }),
+  pickApp: async () => {
+    const p = await openDialog({ title: "Choose an app", defaultPath: "/Applications", multiple: false, directory: false, filters: [{ name: "Apps", extensions: ["app"] }] });
+    return typeof p === "string" ? p : null;
+  },
 
   // Trash button: macOS opens Finder ("native"); Windows/Linux list it in the app ("integrated")
   trashMode: () => invoke<"native" | "integrated">("trash_mode"),
@@ -142,3 +149,5 @@ export interface TrashEntry {
   size: number;
   deleted: number; // unix ms
 }
+
+export interface AppChoice { name: string; id: string; isDefault: boolean }

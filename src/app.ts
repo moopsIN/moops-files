@@ -68,6 +68,9 @@ export function startApp(frame: Frame, os: Os, toast: Toast, store: SettingsStor
   let trashMode: "native" | "integrated" = "integrated";
   void api.trashMode().then((m) => { trashMode = m; }, () => {});
   const trashOrigin = new Map<string, string>(); // trash item id -> original path
+  let openWithMode: "list" | "picker" = "list";
+  void api.openWithMode().then((m) => { openWithMode = m; }, () => {});
+  let menuAt = { x: 0, y: 0 }; // where the last right-click menu opened, for follow-up menus
   const inTrash = () => S.path === TRASH;
 
   /** List a folder, or the Trash (as Entries keyed by trash id). */
@@ -741,6 +744,27 @@ export function startApp(frame: Frame, os: Os, toast: Toast, store: SettingsStor
   // Another app changed the open folder: refresh in place, keeping the selection.
   void api.onDirChanged((p) => { if (p === S.path && !renaming) void reload(); }).catch(() => {});
 
+  // ---------- Open with… ----------
+  async function openWithMenu() {
+    const path = selected()[0];
+    if (!path) return;
+    if (openWithMode === "picker") return void api.openWith(path, "").catch(fail); // Windows: system picker
+    const apps = await api.appsFor(path).catch(() => []);
+    const entries: MenuEntry[] = apps.length
+      ? apps.map((a) => ({ id: `open-with-app:${a.id}`, label: a.isDefault ? `${a.name} (default)` : a.name }))
+      : [{ id: "none", label: "No apps found for this file", disabled: true }];
+    if (S.os === "mac") entries.push({ sep: true }, { id: "open-with-other", label: "Choose another app…" });
+    openMenu(entries, menuAt.x, menuAt.y, runAction);
+  }
+  async function openWithApp(app: string) {
+    const path = selected()[0];
+    if (path && app) await api.openWith(path, app).catch(fail);
+  }
+  async function openWithOther() {
+    const app = await api.pickApp().catch(() => null);
+    if (app) await openWithApp(app);
+  }
+
   /** Terminal at the selected folder (or the selected file's folder), else the open folder. */
   async function openTerminal() {
     if (inTrash()) return;
@@ -803,7 +827,9 @@ export function startApp(frame: Frame, os: Os, toast: Toast, store: SettingsStor
   // ---------- actions (menu bar, right-click menu) ----------
   const placePath = (id: string) => S.places?.places.find((p) => p.id === id)?.path;
   function runAction(id: string) {
-    const [name, arg] = id.split(":");
+    const i = id.indexOf(":");
+    const name = i < 0 ? id : id.slice(0, i);
+    const arg = i < 0 ? "" : id.slice(i + 1); // may itself contain ":" (paths, colours)
     const go = (p?: string) => { if (p) void navigate(p); };
     const actions: Record<string, () => void> = {
       "open-trash": () => void openTrash(),
@@ -814,6 +840,9 @@ export function startApp(frame: Frame, os: Os, toast: Toast, store: SettingsStor
       reveal: () => void revealSel(),
       "reveal-folder": () => void api.reveal(S.path).catch(fail),
       terminal: () => void openTerminal(),
+      "open-with": () => void openWithMenu(),
+      "open-with-app": () => void openWithApp(arg),
+      "open-with-other": () => void openWithOther(),
       "new-folder": () => void newItem("dir"),
       "new-file": () => void newItem("doc"),
       rename: startRename,
@@ -887,6 +916,7 @@ export function startApp(frame: Frame, os: Os, toast: Toast, store: SettingsStor
     const tagged = sel.length > 0 && sel.every((x) => tags[x.path]);
     return [
       { id: "open", label: "Open", shortcut: sc("open"), disabled: !one },
+      { id: "open-with", label: "Open with…", disabled: !one || (sel[0]?.kind === "dir" && openWithMode === "list") },
       { id: "reveal", label: revealLabel(S.os), shortcut: sc("reveal") },
       { id: "terminal", label: "Open in Terminal", shortcut: sc("terminal") },
       { sep: true },
@@ -933,6 +963,7 @@ export function startApp(frame: Frame, os: Os, toast: Toast, store: SettingsStor
     const el = (e.target as Element).closest<HTMLElement>(".it");
     if (el) {
       if (!S.sel.set.has(el.dataset.p!)) { S.sel = { set: new Set([el.dataset.p!]), anchor: el.dataset.p! }; syncSelection(); }
+      menuAt = { x: e.clientX, y: e.clientY };
       openMenu(fileMenu(), e.clientX, e.clientY, runAction);
     } else {
       S.sel = emptySelection();
@@ -957,7 +988,8 @@ export function startApp(frame: Frame, os: Os, toast: Toast, store: SettingsStor
     if (isMenuOpen()) return closeMenu();
     const el = S.sel.anchor ? files.querySelector<HTMLElement>(`.it[data-p="${CSS.escape(S.sel.anchor)}"]`) : null;
     const r = (el ?? files).getBoundingClientRect();
-    openMenu(el ? fileMenu() : folderMenu(), r.left + 24, r.top + 24, runAction);
+    menuAt = { x: r.left + 24, y: r.top + 24 };
+    openMenu(el ? fileMenu() : folderMenu(), menuAt.x, menuAt.y, runAction);
   }
 
   // ---------- start ----------

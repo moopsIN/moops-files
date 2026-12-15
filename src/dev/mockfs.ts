@@ -134,8 +134,8 @@ const trashStore = new Map<string, Node>([
   ["/Users/sample/Documents/old-draft.docx", { kind: "doc", size: 28 * KB, age: 3 }],
   ["/Users/sample/Pictures/blurry.jpg", { kind: "img", size: 1.8 * MB, age: 1 }],
 ]);
-const log: { opened: string[]; revealed: string[]; text: string[]; exported: string[]; saves: number; systemTrash: number; terminal: string[] } =
-  { opened: [], revealed: [], text: [], exported: [], saves: 0, systemTrash: 0, terminal: [] };
+const log: { opened: string[]; revealed: string[]; text: string[]; exported: string[]; saves: number; systemTrash: number; terminal: string[]; openWith: [string, string][] } =
+  { opened: [], revealed: [], text: [], exported: [], saves: 0, systemTrash: 0, terminal: [], openWith: [] };
 // Settings start as the app defaults; tests can preload them through localStorage "mock:settings".
 let mockSettings: Settings = JSON.parse(localStorage.getItem("mock:settings") ?? "null") ?? {
   version: 1, appearance: "auto", defaultView: "grid", defaultSize: 88, startFolder: "home", customFolder: null, lastFolder: null,
@@ -344,6 +344,15 @@ export function installMockFs(): void {
         return null;
       case "trash_empty":
         trashStore.clear();
+        return null;
+      case "open_with_mode":
+        return new URLSearchParams(location.search).get("os") === "windows" ? "picker" : "list";
+      case "apps_for":
+        return a.path.endsWith(".md") || a.path.endsWith(".txt")
+          ? [{ name: "TextEdit", id: "/System/Applications/TextEdit.app", isDefault: true }, { name: "Visual Studio Code", id: "/Applications/Visual Studio Code.app", isDefault: false }]
+          : [];
+      case "open_with":
+        log.openWith.push([a.path, a.app]);
         return null;
       case "open_terminal":
         log.terminal.push(a.path);
