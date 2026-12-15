@@ -56,6 +56,13 @@ ul{margin:6px 0 0;padding-left:18px;color:var(--mute)}
 </section>
 
 <section class="card">
+  <h2>Code icon: alternatives <span class="tag pick">chosen: 2 · curly braces; terminal kept for scripts</span></h2>
+  <p>The terminal window read as a terminal, not as code. Options below, at full size and small (24 px). The terminal shape could stay for shell scripts (.sh, .zsh, .ps1, .bat), where it fits.</p>
+  <div class="grid" id="codealt"></div>
+  <div class="grid small" id="codealt-s"></div>
+</section>
+
+<section class="card">
   <h2>C · Page + sticker <span class="tag">not chosen</span></h2>
   <p>A plain page with a round neo-brutalist sticker on the corner carrying the symbol (outline + hard shadow). Very on-brand and readable; the sticker gets small in list and compact views.</p>
   <div class="grid" id="c"></div>
@@ -180,6 +187,22 @@ document.getElementById("b").innerHTML = Object.values(B).map(([full, , l]) => t
 document.getElementById("bs").innerHTML = Object.values(B).map(([, small, l]) => tile(small, l.split(" · ")[0])).join("");
 const SAMPLE = [["image","beach-01.jpg"],["audio","Lo-fi mix.mp3"],["video","meeting.mp4"],["archive","font-pack.zip"],["code","main.rs"],["sheet","Budget.xlsx"],["pdf","CV.pdf"],["disk","installer.dmg"],["doc","notes.txt"],["slides","Pitch.key"],["font","Archivo.ttf"],["model","chair.blend"],["ebook","novel.epub"],["app","MoopsFiles.app"],["database","cache.sqlite"],["key","id_ed25519"],["calendar","trip.ics"],["contact","sam.vcf"],["email","invoice.eml"],["web","index.html"],["file","LICENSE"]];
 document.getElementById("blist").innerHTML = SAMPLE.map(([k, n]) => `<div>${svg("0 0 48 56", B[k][1])}<span>${n}</span></div>`).join("");
+
+// Code alternatives
+{
+  const g = "var(--p3)";
+  const ALT = [
+    ["1 · Brackets as the shape", `<path d="M18 10L3 28l15 18 4.5-4.5L11.5 28l11-13.5z" fill="${g}" stroke="${K}" stroke-width="2.4" stroke-linejoin="round"/><path d="M30 10l15 18-15 18-4.5-4.5L36.5 28l-11-13.5z" fill="${g}" stroke="${K}" stroke-width="2.4" stroke-linejoin="round"/>`,
+      `<path d="M18 10L3 28l15 18 4.5-4.5L11.5 28l11-13.5z" fill="${g}" stroke="${K}" stroke-width="3.2" stroke-linejoin="round"/><path d="M30 10l15 18-15 18-4.5-4.5L36.5 28l-11-13.5z" fill="${g}" stroke="${K}" stroke-width="3.2" stroke-linejoin="round"/>`],
+    ["2 · Curly braces", `<path d="M19 6c-6 0-7 3-7 8v6c0 4-2 6-6 8 4 2 6 4 6 8v6c0 5 1 8 7 8v-6c-2 0-2-1-2-3v-6c0-4-1.5-6.5-4-7 2.5-.5 4-3 4-7v-6c0-2 0-3 2-3z" fill="${g}" stroke="${K}" stroke-width="2.4" stroke-linejoin="round"/><path d="M29 6c6 0 7 3 7 8v6c0 4 2 6 6 8-4 2-6 4-6 8v6c0 5-1 8-7 8v-6c2 0 2-1 2-3v-6c0-4 1.5-6.5 4-7-2.5-.5-4-3-4-7v-6c0-2 0-3-2-3z" fill="${g}" stroke="${K}" stroke-width="2.4" stroke-linejoin="round"/>` + F('<circle cx="24" cy="28" r="2.6"/>'),
+      `<path d="M19 6c-6 0-7 3-7 8v6c0 4-2 6-6 8 4 2 6 4 6 8v6c0 5 1 8 7 8v-6c-2 0-2-1-2-3v-6c0-4-1.5-6.5-4-7 2.5-.5 4-3 4-7v-6c0-2 0-3 2-3z" fill="${g}" stroke="${K}" stroke-width="3.2" stroke-linejoin="round"/><path d="M29 6c6 0 7 3 7 8v6c0 4 2 6 6 8-4 2-6 4-6 8v6c0 5-1 8-7 8v-6c2 0 2-1 2-3v-6c0-4 1.5-6.5 4-7-2.5-.5-4-3-4-7v-6c0-2 0-3-2-3z" fill="${g}" stroke="${K}" stroke-width="3.2" stroke-linejoin="round"/>`],
+    ["3 · Tag card with &lt;/&gt;", `<path d="M6 10a4 4 0 0 1 4-4h28a4 4 0 0 1 4 4v36a4 4 0 0 1-4 4H10a4 4 0 0 1-4-4z" fill="${g}" stroke="${K}" stroke-width="2.4"/>` + S('<path d="M18 19l-7 9 7 9M30 19l7 9-7 9M26.5 16l-5 24" stroke-width="3"/>'),
+      `<path d="M6 10a4 4 0 0 1 4-4h28a4 4 0 0 1 4 4v36a4 4 0 0 1-4 4H10a4 4 0 0 1-4-4z" fill="${g}" stroke="${K}" stroke-width="3.4"/>` + S('<path d="M18 19l-7 9 7 9M30 19l7 9-7 9" stroke-width="4"/>')],
+    ["Shell script (keeps the terminal)", B.code[0], B.code[1]],
+  ];
+  document.getElementById("codealt").innerHTML = ALT.map(([l, full]) => tile(full, l)).join("");
+  document.getElementById("codealt-s").innerHTML = ALT.map(([l, , small]) => tile(small, l.split(" · ")[0])).join("");
+}
 
 // C: page + sticker
 const sticker = (k, c) => `<g transform="translate(19 25) scale(.62)"><circle cx="24" cy="37" r="17" fill="${fill(c)}" stroke="${K}" stroke-width="3.2"/><circle cx="26.5" cy="39.5" r="17" fill="${K}" opacity="0"/>${G[k]}</g>`;
