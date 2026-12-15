@@ -9,6 +9,7 @@ export const DIVIDER = "-";
 export const MENU_ITEMS: Record<MenuName, { key: string; label: string; fixed?: boolean }[]> = {
   file: [
     { key: "open", label: "Open" },
+    { key: "open-tab", label: "Open in New Tab (folders)" },
     { key: "open-with", label: "Open with…" },
     { key: "terminal", label: "Open in Terminal" },
     { key: "cut", label: "Cut" },
@@ -38,7 +39,7 @@ export const MENU_ITEMS: Record<MenuName, { key: string; label: string; fixed?: 
 
 /** The built-in layouts ("-" is a divider). */
 export const DEFAULT_LAYOUT: Record<MenuName, string[]> = {
-  file: ["open", "open-with", "terminal", "-", "cut", "copy", "paste", "duplicate", "compress", "extract", "rename", "-", "tag", "pin", "copy-path", "-", "trash", "delete-forever"],
+  file: ["open", "open-tab", "open-with", "terminal", "-", "cut", "copy", "paste", "duplicate", "compress", "extract", "rename", "-", "tag", "pin", "copy-path", "-", "trash", "delete-forever"],
   folder: ["new-folder", "new-file", "paste", "-", "hidden", "-", "refresh", "terminal", "pin", "copy-path"],
 };
 

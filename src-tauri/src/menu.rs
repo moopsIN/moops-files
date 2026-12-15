@@ -36,6 +36,9 @@ pub fn install(app: &tauri::App) -> tauri::Result<()> {
         "File",
         true,
         &[
+            &item("new-tab", "New Tab", Some("CmdOrCtrl+T"))?,
+            &item("close-tab", "Close Tab", Some("CmdOrCtrl+W"))?,
+            &sep()?,
             &item("new-folder", "New Folder", Some("CmdOrCtrl+Shift+N"))?,
             &item("new-file", "New File", Some("CmdOrCtrl+Alt+N"))?,
             &sep()?,

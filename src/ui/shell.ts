@@ -50,7 +50,9 @@ const frameHtml = (os: Os) =>
     ${group("pins", "Pinned", `<div class="nav" id="pins"></div>`)}
     ${group("drives", "Drives", `<div class="nav" id="drives"></div>`)}
   </nav>
-  <main class="card files-card">
+  <div class="filesw">
+    <div class="ftabs" id="ftabs"></div>
+  <main class="card files-card" id="filescard" role="tabpanel">
     <div class="bar">
       <button class="btn" id="bk" aria-label="Back" title="Back">${UI.back}</button>
       <button class="btn" id="fw" aria-label="Forward" title="Forward">${UI.fwd}</button>
@@ -65,6 +67,7 @@ const frameHtml = (os: Os) =>
     <div class="fwrap"><div class="files grid" id="files" tabindex="0" aria-label="Files"></div></div>
     <footer class="stat"><span id="st"></span><span id="st2"></span></footer>
   </main>
+  </div>
   <nav class="card setnav" id="setnav" aria-label="Settings" hidden></nav>
   <main class="card setpage" id="setpage" hidden></main>
   <aside class="info" id="info" aria-label="Details">

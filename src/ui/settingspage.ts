@@ -114,6 +114,10 @@ export function mountSettingsPage(o: SettingsPageOptions): SettingsPage {
             { label: "Show Moops the mascot", hint: "Moops sits in the bottom-right card and reacts to what you do, when the window is big enough (at least 1200 × 720). Its colour is under Appearance.", keywords: "mascot character animation hide",
               control: () => sw("showMascot", "Show Moops the mascot") },
           ] },
+          { title: "Tabs", rows: [
+            { label: "Reopen tabs next time", hint: "Your tabs come back when Files by Moops starts. Off: it opens one tab at the start folder below.", keywords: "tabs restore session remember",
+              control: () => sw("reopenTabs", "Reopen tabs next time") },
+          ] },
           { title: "Starting up", rows: [
             { label: "Start in", hint: s.startFolder === "custom" && s.customFolder ? s.customFolder : "The folder shown when Files by Moops opens.", keywords: "home last folder launch open",
               control: () => `<span class="chips">${chip("data-start", "home", "Home", s.startFolder === "home")}${chip("data-start", "last", "Last folder", s.startFolder === "last")}${chip("data-start", "custom", "Choose…", s.startFolder === "custom")}</span>` },
@@ -593,6 +597,12 @@ const SHORTCUT_GROUPS: { title: string; items: [string, Combos][] }[] = [
     ["Refresh", { key: "R", mod: true }],
     ["Show in file browser", { key: "R", mod: true, shift: true }],
     ["Open in Terminal", { key: "T", mod: true, alt: true }],
+  ] },
+  { title: "Tabs", items: [
+    ["New tab", { key: "T", mod: true }],
+    ["Close tab", { key: "W", mod: true }],
+    ["Next tab", { key: "Tab", ctrl: true }],
+    ["Previous tab", { key: "Tab", ctrl: true, shift: true }],
   ] },
   { title: "View", items: [
     ["Grid", { key: "1", mod: true }],

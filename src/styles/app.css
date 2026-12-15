@@ -22,7 +22,8 @@ h1, h2, p, ul, dl, dd { margin: 0; }
 }
 .titlebar { grid-area: top; }
 .side { grid-area: side; }
-.files-card { grid-area: main; }
+.filesw { grid-area: main; display: flex; flex-direction: column; min-height: 0; min-width: 0; }
+.files-card { flex: 1; min-height: 0; }
 .info { grid-area: info; display: flex; flex-direction: column; gap: 10px; min-height: 0; overflow: auto; }
 .info > .card:last-child { flex: 1; }
 
@@ -158,6 +159,52 @@ input[type="range"]:hover::-webkit-slider-thumb { transform: scale(1.15); }
 .nav em { font-style: normal; font-size: 13px; font-weight: 600; color: var(--mute); min-width: 22px; text-align: center; }
 .nav button.on em { color: var(--on-mute); }
 .sub { font-size: 13px; font-weight: 700; color: var(--mute); margin: 14px 0 4px; padding-left: 8px; white-space: nowrap; }
+
+/* ---------- tabs: folder tabs rising from the files card (Phase 9) ----------
+   The active tab is part of the card (paper colour, its outline flows into the card's);
+   the others sit a little lower in their pastel, above the card's top line. */
+.ftabs {
+  display: flex; align-items: flex-end; gap: 4px; height: 36px; padding: 0 14px 0 16px; margin-bottom: calc(-1 * var(--bw));
+  position: relative; z-index: 2; overflow-x: auto; overflow-y: hidden; scrollbar-width: none;
+}
+.ftabs::-webkit-scrollbar { display: none; }
+.ftlist { display: flex; align-items: flex-end; gap: 4px; min-width: 0; }
+.ftab .ftt { flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; height: 100%; outline: 0; }
+.ftab:has(.ftt:focus-visible) { outline: 3px solid var(--acc); outline-offset: 2px; }
+.ftab {
+  --tabc: var(--p3);
+  position: relative; flex: 0 1 190px; min-width: 96px; height: 29px; margin-bottom: var(--bw);
+  display: flex; align-items: center; gap: 6px; padding: 0 4px 0 10px;
+  border: var(--bw) solid var(--line); border-bottom: 0; border-radius: calc(var(--r) * 0.7) calc(var(--r) * 0.7) 0 0;
+  background: color-mix(in srgb, var(--tabc) var(--tabmix, 55%), var(--paper)); color: var(--ink);
+  font-size: 13px; font-weight: 600; cursor: pointer; user-select: none; -webkit-user-select: none;
+  transition: height 0.16s var(--spring), background 0.15s, transform 0.16s var(--spring);
+}
+.ftab:hover { height: 31px; }
+:root[data-theme="dark"] .ftab { --tabmix: 20%; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .ftab { --tabmix: 20%; } }
+.ftab.on { height: calc(34px + var(--bw)); margin-bottom: 0; background: var(--paper); font-weight: 800; z-index: 1; }
+.ftab .fti { width: 18px; height: 15px; flex: none; }
+.ftab .fti svg { width: 100%; height: 100%; display: block; }
+.ftab .ftl { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ftab .ftx { width: 20px; height: 20px; flex: none; display: grid; place-items: center; padding: 0; border: 0; border-radius: 6px; background: none; color: var(--mute); cursor: pointer; opacity: 0; transition: opacity 0.12s, background 0.12s; }
+.ftab:hover .ftx, .ftab.on .ftx { opacity: 1; }
+.ftab .ftx:hover { background: var(--tint); color: var(--ink); }
+.ftab .ftx svg { width: 12px; height: 12px; }
+.ftab.drop { background: color-mix(in srgb, var(--acc) 35%, var(--paper)); }
+.ftab.dragging { opacity: 0.85; transform: translateY(-2px); box-shadow: var(--ds) var(--ds) 0 var(--sh); z-index: 3; }
+.ftab-new {
+  flex: none; width: 28px; height: 26px; margin: 0 0 calc(var(--bw) + 2px) 4px; display: grid; place-items: center; padding: 0;
+  border: 1.5px solid var(--line); border-radius: 9px; background: var(--field); color: var(--ink); cursor: pointer;
+  box-shadow: 1.5px 1.5px 0 var(--sh); transition: transform 0.15s var(--spring);
+}
+.ftab-new:hover { transform: translate(-1px, -1px); }
+.ftab-new svg { width: 14px; height: 14px; }
+.ftab.enter { animation: tabin 0.28s var(--spring); }
+@keyframes tabin { from { transform: translateY(12px); opacity: 0; } }
+.dense .ftabs { height: 32px; }
+.dense .ftab { height: 25px; }
+.dense .ftab.on { height: calc(30px + var(--bw)); }
 
 /* ---------- files card ---------- */
 .files-card { display: flex; flex-direction: column; padding: 0; overflow: hidden; }
@@ -540,7 +587,7 @@ dt { color: var(--mute); } dd { font-weight: 600; text-align: right; overflow-wr
 /* ---------- full Settings page (inside the main window) ---------- */
 .setnav[hidden], .setpage[hidden] { display: none !important; }
 .app.in-settings { --side: 240px; grid-template-columns: var(--side) minmax(0, 1fr); grid-template-areas: "top top" "side main"; }
-.in-settings .side, .in-settings .files-card, .in-settings .info { display: none !important; }
+.in-settings .side, .in-settings .filesw, .in-settings .info { display: none !important; }
 .in-settings :is(.search, .search-btn, .seg, .sizer, .info-btn, .side-btn) { display: none !important; }
 .in-settings .wordmark { display: block !important; }
 .setnav { grid-area: side; display: flex; flex-direction: column; gap: 12px; padding: 12px 10px; overflow: hidden auto; animation: pop 0.3s var(--spring); }

@@ -117,6 +117,131 @@ export function startApp(frame: Frame, os: Os, toast: Toast, store: SettingsStor
   /** Update tags/pins in memory and in the settings file. */
   const setTP = (d: { tags: Tags; pins: string[] }) => { tags = d.tags; pins = d.pins; store.update(d); };
 
+  // ---------- tabs (Phase 9): each tab keeps its folder and its back/forward history ----------
+  interface Tab { id: number; path: string; back: string[]; fwd: string[] }
+  let tabs: Tab[] = [];
+  let activeTab = 0;
+  let tabSeq = 0;
+  const tabStrip = $("#ftabs");
+  const tabLabel = (p: string) =>
+    p === TRASH ? "Trash" : p === COMPUTER ? computerName : crumbs(p, S.places?.home ?? "", S.os).at(-1)?.label ?? p;
+  const tabIcon = (p: string) => (p === TRASH ? binIcon : p === COMPUTER ? computerIcon : folderIcon("var(--fold)"));
+  const TAB_X = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M7 7l10 10M17 7 7 17"/></svg>';
+  const TAB_PLUS = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>';
+  let freshTab = -1; // id of a tab to animate in
+
+  function renderTabs() {
+    // The tab list holds only tabs; × is a mouse shortcut (keyboard: ⌘W / Ctrl+W or Delete), "+" sits outside.
+    tabStrip.innerHTML = `<div class="ftlist" role="tablist" aria-label="Tabs">${tabs.map((t, i) => {
+      const on = i === activeTab;
+      const name = tabLabel(t.path);
+      return `<div class="ftab${on ? " on" : ""}${t.id === freshTab ? " enter" : ""}" data-tab="${t.id}" title="${esc(t.path === TRASH || t.path === COMPUTER ? name : t.path)}" style="--tabc:var(--p${(i % 5) + 1})">`
+        + `<div class="ftt" role="tab" id="tab-${t.id}" aria-selected="${on}" aria-controls="filescard" tabindex="${on ? 0 : -1}"><span class="fti">${tabIcon(t.path)}</span><span class="ftl">${esc(name)}</span></div>`
+        + (tabs.length > 1 ? `<button type="button" class="ftx" data-close-tab="${t.id}" tabindex="-1" aria-hidden="true" title="Close tab">${TAB_X}</button>` : "")
+        + `</div>`;
+    }).join("")}</div><button type="button" class="ftab-new" data-new-tab aria-label="New tab" title="New tab">${TAB_PLUS}</button>`;
+    freshTab = -1;
+    $("#filescard").setAttribute("aria-labelledby", `tab-${tabs[activeTab]?.id}`);
+  }
+  /** Remember the open tabs for next time (Settings → General → Reopen tabs). */
+  const saveTabs = () => store.update({ openTabs: tabs.map((t) => t.path), activeTab });
+  /** Put the visible state back into the active tab before leaving it. */
+  function stashTab() {
+    const t = tabs[activeTab];
+    if (t) { t.path = S.path; t.back = S.back; t.fwd = S.fwd; }
+  }
+  async function showTab(i: number) {
+    const t = tabs[i];
+    activeTab = i;
+    S.back = t.back;
+    S.fwd = t.fwd;
+    renderTabs();
+    if (!(await navigate(t.path, "none"))) {
+      toast(`“${tabLabel(t.path)}” is gone, so this tab opened Home`);
+      await navigate(S.places?.home ?? "/", "none");
+    }
+    saveTabs();
+  }
+  function switchTab(i: number) {
+    if (i === activeTab || !tabs[i]) return;
+    stashTab();
+    void showTab(i);
+  }
+  function newTab(path = S.path) {
+    stashTab();
+    const t: Tab = { id: ++tabSeq, path, back: [], fwd: [] };
+    tabs.splice(activeTab + 1, 0, t);
+    freshTab = t.id;
+    void showTab(activeTab + 1);
+    moops("open");
+  }
+  function closeTab(i = activeTab) {
+    if (tabs.length < 2 || !tabs[i]) return;
+    stashTab();
+    tabs.splice(i, 1);
+    if (i === activeTab) void showTab(Math.min(i, tabs.length - 1));
+    else { if (i < activeTab) activeTab--; renderTabs(); saveTabs(); }
+  }
+  const cycleTab = (by: number) => switchTab((activeTab + by + tabs.length) % tabs.length);
+
+  tabStrip.addEventListener("click", (e) => {
+    const t = e.target as Element;
+    const x = t.closest<HTMLElement>("[data-close-tab]");
+    if (x) return closeTab(tabs.findIndex((tb) => tb.id === Number(x.dataset.closeTab)));
+    if (t.closest("[data-new-tab]")) return newTab();
+    const tab = t.closest<HTMLElement>("[data-tab]");
+    if (tab && !tabDragged) switchTab(tabs.findIndex((tb) => tb.id === Number(tab.dataset.tab)));
+  });
+  tabStrip.addEventListener("auxclick", (e) => { // middle-click closes a tab
+    const tab = (e.target as Element).closest<HTMLElement>("[data-tab]");
+    if (e.button === 1 && tab) { e.preventDefault(); closeTab(tabs.findIndex((tb) => tb.id === Number(tab.dataset.tab))); }
+  });
+  tabStrip.addEventListener("keydown", (e) => {
+    if (!(e.target as Element).closest("[role=tab]")) return;
+    const refocus = () => requestAnimationFrame(() => tabStrip.querySelector<HTMLElement>(".ftab.on [role=tab]")?.focus());
+    if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
+      e.preventDefault();
+      cycleTab(e.key === "ArrowRight" ? 1 : -1);
+      refocus();
+    } else if (e.key === "Delete" || e.key === "Backspace") {
+      e.preventDefault();
+      e.stopPropagation();
+      closeTab();
+      refocus();
+    }
+  });
+  // Drag a tab along the row to reorder (pointer-based, inside the strip).
+  let tabDragged = false;
+  tabStrip.addEventListener("pointerdown", (e) => {
+    const el = (e.target as Element).closest<HTMLElement>(".ftab");
+    if (!el || e.button !== 0 || (e.target as Element).closest(".ftx")) return;
+    const startX = e.clientX;
+    tabDragged = false;
+    const move = (ev: PointerEvent) => {
+      if (!tabDragged && Math.abs(ev.clientX - startX) < 6) return;
+      if (!tabDragged) { tabDragged = true; el.classList.add("dragging"); el.setPointerCapture(e.pointerId); }
+      const list = el.parentElement!;
+      const others = [...list.querySelectorAll<HTMLElement>(".ftab")].filter((x) => x !== el);
+      const before = others.find((x) => { const r = x.getBoundingClientRect(); return ev.clientX < r.left + r.width / 2; });
+      list.insertBefore(el, before ?? null);
+    };
+    const up = () => {
+      removeEventListener("pointermove", move);
+      removeEventListener("pointerup", up);
+      el.classList.remove("dragging");
+      if (!tabDragged) return;
+      const activeId = tabs[activeTab].id;
+      const order = [...tabStrip.querySelectorAll<HTMLElement>(".ftab")].map((x) => Number(x.dataset.tab));
+      tabs = order.map((id) => tabs.find((t) => t.id === id)!);
+      activeTab = tabs.findIndex((t) => t.id === activeId);
+      renderTabs();
+      saveTabs();
+      setTimeout(() => { tabDragged = false; }, 0);
+    };
+    addEventListener("pointermove", move);
+    addEventListener("pointerup", up);
+  });
+
   // ---------- navigation ----------
   /** Open a folder. Returns false if it doesn't exist (nothing changes). */
   async function navigate(path: string, how: "push" | "back" | "fwd" | "none" = "push"): Promise<boolean> {
@@ -145,6 +270,7 @@ export function startApp(frame: Frame, os: Os, toast: Toast, store: SettingsStor
       else if (how === "fwd") S.back.push(S.path);
     }
     S.path = path;
+    if (tabs[activeTab]) { tabs[activeTab].path = path; renderTabs(); saveTabs(); }
     S.entries = entries;
     S.error = error;
     S.sel = emptySelection();
@@ -652,10 +778,22 @@ export function startApp(frame: Frame, os: Os, toast: Toast, store: SettingsStor
     const entry = byPath.get(el.dataset.p!);
     if (plain && entry && store.get().openOn === "single") open(entry);
   });
+  // Middle-click (or ⌘/Ctrl + double-click) opens a folder in a new tab; also on the sidebar and path bar.
+  root.addEventListener("mousedown", (e) => { if (e.button === 1) e.preventDefault(); }); // no autoscroll
+  root.addEventListener("auxclick", (e) => {
+    if (e.button !== 1) return;
+    const t = e.target as Element;
+    const go = t.closest<HTMLElement>("[data-go]");
+    const it = t.closest<HTMLElement>("#files .it");
+    const entry = it && byPath.get(it.dataset.p!);
+    if (go && !t.closest("#ftabs")) { e.preventDefault(); newTab(go.dataset.go!); }
+    else if (entry && entry.kind === "dir" && !inTrash()) { e.preventDefault(); newTab(entry.path); }
+  });
   files.addEventListener("dblclick", (e) => {
     if (store.get().openOn === "single" || (e.target as Element).closest("[data-eject]")) return;
     const el = (e.target as Element).closest<HTMLElement>(".it");
     const entry = el && byPath.get(el.dataset.p!);
+    if (entry && entry.kind === "dir" && !inTrash() && (e.metaKey || e.ctrlKey)) return void newTab(entry.path);
     if (entry) open(entry);
   });
 
@@ -711,6 +849,12 @@ export function startApp(frame: Frame, os: Os, toast: Toast, store: SettingsStor
     const k = e.key.toLowerCase();
     const run = (f: () => void) => { e.preventDefault(); f(); };
     if (mod && k === ",") return run(toggleSettings);
+    if (!settings.isOpen()) {
+      if (mod && !e.altKey && !e.shiftKey && k === "t") return run(() => newTab());
+      if (mod && !e.altKey && !e.shiftKey && k === "w") return run(() => closeTab());
+      if (e.ctrlKey && k === "tab") return run(() => cycleTab(e.shiftKey ? -1 : 1));
+      if (e.metaKey && e.shiftKey && (e.code === "BracketRight" || e.code === "BracketLeft")) return run(() => cycleTab(e.code === "BracketRight" ? 1 : -1));
+    }
     if (settings.isOpen()) {
       // File shortcuts are off while Settings is open; Escape (outside a dialog) goes back.
       if (e.key === "Escape" && !document.querySelector(".modal-back")) run(() => settings.close());
@@ -1238,6 +1382,11 @@ export function startApp(frame: Frame, os: Os, toast: Toast, store: SettingsStor
     const go = (p?: string) => { if (p) void navigate(p); };
     const actions: Record<string, () => void> = {
       "open-trash": () => void openTrash(),
+      "new-tab": () => newTab(),
+      "close-tab": () => closeTab(),
+      "next-tab": () => cycleTab(1),
+      "prev-tab": () => cycleTab(-1),
+      "open-tab": () => { const s = byPath.get(S.sel.anchor ?? ""); if (s?.kind === "dir") newTab(s.path); },
       "put-back": () => void putBack(),
       purge: () => void purgeSel(),
       "empty-trash": () => void emptyTrash(),
@@ -1341,6 +1490,7 @@ export function startApp(frame: Frame, os: Os, toast: Toast, store: SettingsStor
     // Keyed items; Settings → Right-click menu decides their order and which ones show.
     const items = new Map<string, MenuEntry[]>([
       ["open", [{ id: "open", label: "Open", shortcut: sc("open"), disabled: !one }]],
+      ["open-tab", folder ? [{ id: "open-tab", label: "Open in New Tab" }] : []],
       ["open-with", [{ id: "open-with", label: "Open with…", disabled: !one || (sel[0]?.kind === "dir" && openWithMode === "list") }]],
       ["terminal", [{ id: "terminal", label: "Open in Terminal", shortcut: sc("terminal") }]],
       ["cut", [{ id: "cut", label: "Cut", shortcut: sc("cut") }]],
@@ -1430,6 +1580,19 @@ export function startApp(frame: Frame, os: Os, toast: Toast, store: SettingsStor
       const st = store.get();
       const first = st.startFolder === "last" ? st.lastFolder : st.startFolder === "custom" ? st.customFolder : null;
       const ready = () => requestAnimationFrame(() => void api.markReady().catch(() => {}));
+      // Reopen last time's tabs (Settings → General → Reopen tabs), else one tab at the start folder.
+      const saved = st.reopenTabs ? st.openTabs : [];
+      if (saved.length) {
+        tabs = saved.map((path) => ({ id: ++tabSeq, path, back: [], fwd: [] }));
+        activeTab = Math.min(st.activeTab, tabs.length - 1);
+        renderTabs();
+        if (await navigate(tabs[activeTab].path, "none")) return ready();
+        toast("A tab's folder is gone, so it opened Home");
+        await navigate(p.home, "none");
+        return ready();
+      }
+      tabs = [{ id: ++tabSeq, path: first ?? p.home, back: [], fwd: [] }];
+      renderTabs();
       if (first && (await navigate(first, "none"))) return ready();
       if (first) toast("Your start folder is gone, so Files by Moops opened Home");
       await navigate(p.home, "none");

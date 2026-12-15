@@ -1,7 +1,8 @@
 // Shortcut labels for menus, per OS. The keyboard handling itself lives in app.ts.
 import type { Os } from "./platform";
 
-export interface Combo { key: string; mod?: boolean; shift?: boolean; alt?: boolean }
+/** `mod` is ⌘ on macOS and Ctrl elsewhere; `ctrl` is the Control key on every system. */
+export interface Combo { key: string; mod?: boolean; ctrl?: boolean; shift?: boolean; alt?: boolean }
 
 const MAC_KEYS: Record<string, string> = { Backspace: "⌫", Delete: "⌦", Enter: "↩", Down: "↓", Up: "↑", Left: "←", Right: "→" };
 const PC_KEYS: Record<string, string> = { Backspace: "Backspace", Delete: "Del", Down: "Down", Up: "Up" };
@@ -9,9 +10,9 @@ const PC_KEYS: Record<string, string> = { Backspace: "Backspace", Delete: "Del",
 /** "⌥⇧⌘N" on macOS, "Ctrl+Alt+Shift+N" elsewhere (Apple's and Microsoft's own orders). */
 export function shortcutLabel(c: Combo, os: Os): string {
   if (os === "mac") {
-    return `${c.alt ? "⌥" : ""}${c.shift ? "⇧" : ""}${c.mod ? "⌘" : ""}${MAC_KEYS[c.key] ?? c.key}`;
+    return `${c.ctrl ? "⌃" : ""}${c.alt ? "⌥" : ""}${c.shift ? "⇧" : ""}${c.mod ? "⌘" : ""}${MAC_KEYS[c.key] ?? c.key}`;
   }
-  return [c.mod && "Ctrl", c.alt && "Alt", c.shift && "Shift", PC_KEYS[c.key] ?? c.key].filter(Boolean).join("+");
+  return [(c.mod || c.ctrl) && "Ctrl", c.alt && "Alt", c.shift && "Shift", PC_KEYS[c.key] ?? c.key].filter(Boolean).join("+");
 }
 
 /** Shortcuts shown in the right-click menu. Ids match the menu bar ids in src-tauri/src/menu.rs. */
