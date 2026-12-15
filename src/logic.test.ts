@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Entry, Kind } from "./api";
 import {
-  clickSelect, crumbs, emptySelection, filterEntries, formatDate, formatSize, moveSelection,
+  clickSelect, crumbs, displayName, emptySelection, filterEntries, formatDate, formatSize, moveSelection,
   parentPath, pruneSelection, selectAll, sortEntries,
 } from "./logic";
 
@@ -19,6 +19,9 @@ describe("sortEntries", () => {
     expect(names(sortEntries(list, "size"))).toEqual(["alpha", "Zeta", "a.png", "b10.txt", "b2.txt"]);
     expect(names(sortEntries(list, "date", -1))).toEqual(["Zeta", "alpha", "b10.txt", "a.png", "b2.txt"]);
     expect(names(sortEntries(list, "kind"))).toEqual(["alpha", "Zeta", "b2.txt", "b10.txt", "a.png"]);
+  });
+  it("can mix folders in with files", () => {
+    expect(names(sortEntries(list, "name", 1, false))).toEqual(["a.png", "alpha", "b2.txt", "b10.txt", "Zeta"]);
   });
   it("does not mutate its input", () => {
     const copy = [...list];
@@ -107,12 +110,35 @@ describe("paths", () => {
 
 describe("formatting", () => {
   it("formats sizes", () => {
-    expect([0, 1023, 2048, 5.5 * 1024 ** 2, 3 * 1024 ** 3, 2 * 1024 ** 4].map(formatSize)).toEqual(
+    expect([0, 1023, 2048, 5.5 * 1024 ** 2, 3 * 1024 ** 3, 2 * 1024 ** 4].map((b) => formatSize(b))).toEqual(
       ["0 B", "1023 B", "2 KB", "5.5 MB", "3.0 GB", "2.0 TB"],
     );
   });
   it("formats dates in local time, with a dash when unknown", () => {
     expect(formatDate(new Date(2026, 11, 8, 23, 59).getTime())).toBe("8 Dec 2026");
     expect(formatDate(0)).toBe("—");
+  });
+  it("uses decimal units when asked (1 KB = 1000 B)", () => {
+    expect([999, 1000, 1_500_000, 2e9].map((b) => formatSize(b, "decimal"))).toEqual(["999 B", "1 KB", "1.5 MB", "2.0 GB"]);
+  });
+  it("formats dates long, ISO and relative", () => {
+    const t = new Date(2026, 11, 8, 9, 5).getTime();
+    expect(formatDate(t, "long")).toBe("8 Dec 2026, 09:05");
+    expect(formatDate(t, "iso")).toBe("2026-12-08");
+    const now = new Date(2026, 11, 15, 16, 0).getTime();
+    const ago = (h: number) => now - h * 3_600_000;
+    expect(formatDate(now - 20_000, "relative", now)).toBe("Just now");
+    expect(formatDate(now - 5 * 60_000, "relative", now)).toBe("5 min ago");
+    expect(formatDate(ago(3), "relative", now)).toBe("3 h ago");
+    expect(formatDate(ago(20), "relative", now)).toBe("Yesterday");
+    expect(formatDate(ago(24 * 4), "relative", now)).toBe("4 days ago");
+    expect(formatDate(t, "relative", now)).toBe("8 Dec 2026");
+    expect(formatDate(now + 3_600_000, "relative", now)).toBe("15 Dec 2026"); // future dates stay plain
+  });
+  it("hides file extensions only when asked, never for folders or dotfiles", () => {
+    expect(displayName("report.final.pdf", false, false)).toBe("report.final");
+    expect(displayName("report.pdf", false, true)).toBe("report.pdf");
+    expect(displayName("photos.2026", true, false)).toBe("photos.2026");
+    expect(displayName(".env", false, false)).toBe(".env");
   });
 });

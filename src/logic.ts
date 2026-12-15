@@ -5,11 +5,11 @@ import type { Os } from "./platform";
 export type SortKey = "name" | "date" | "size" | "kind";
 const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: "base" });
 
-/** Folders first, then by key; ties fall back to name. `dir` is 1 (ascending) or -1. */
-export function sortEntries(list: readonly Entry[], key: SortKey, dir: 1 | -1 = 1): Entry[] {
+/** Folders first (unless `foldersFirst` is off), then by key; ties fall back to name. `dir` is 1 (ascending) or -1. */
+export function sortEntries(list: readonly Entry[], key: SortKey, dir: 1 | -1 = 1, foldersFirst = true): Entry[] {
   return [...list].sort((a, b) => {
     const da = a.kind === "dir", db = b.kind === "dir";
-    if (da !== db) return da ? -1 : 1;
+    if (foldersFirst && da !== db) return da ? -1 : 1;
     const v =
       key === "size" ? a.size - b.size
       : key === "date" ? a.modified - b.modified
@@ -103,8 +103,10 @@ export function parentPath(path: string, os: Os): string | null {
 }
 
 // ---------- formatting ----------
-const KB = 1024, MB = KB * 1024, GB = MB * 1024, TB = GB * 1024;
-export function formatSize(b: number): string {
+export type SizeUnits = "binary" | "decimal";
+/** "1.4 MB". Binary: 1 KB = 1024 B (Windows, Linux tools); decimal: 1 KB = 1000 B (macOS Finder). */
+export function formatSize(b: number, units: SizeUnits = "binary"): string {
+  const KB = units === "decimal" ? 1000 : 1024, MB = KB * KB, GB = MB * KB, TB = GB * KB;
   if (b < KB) return `${b} B`;
   if (b < MB) return `${Math.round(b / KB)} KB`;
   if (b < GB) return `${(b / MB).toFixed(1)} MB`;
@@ -113,9 +115,33 @@ export function formatSize(b: number): string {
 }
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-/** "8 Dec 2026" in local time; "—" when unknown. */
-export function formatDate(ms: number): string {
+export type DateStyle = "short" | "long" | "relative" | "iso";
+const pad = (n: number) => String(n).padStart(2, "0");
+/** In local time; "—" when unknown.
+ *  short "8 Dec 2026" · long "8 Dec 2026, 14:05" · iso "2026-12-08" ·
+ *  relative "Just now", "5 min ago", "3 h ago", "Yesterday", "4 days ago", then short after a week. */
+export function formatDate(ms: number, style: DateStyle = "short", now = Date.now()): string {
   if (!ms) return "—";
   const d = new Date(ms);
-  return `${d.getDate()} ${MONTHS[d.getMonth()]} ${d.getFullYear()}`;
+  const short = `${d.getDate()} ${MONTHS[d.getMonth()]} ${d.getFullYear()}`;
+  if (style === "long") return `${short}, ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  if (style === "iso") return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  if (style === "relative") {
+    const s = Math.round((now - ms) / 1000);
+    if (s >= 0 && s < 60) return "Just now";
+    if (s >= 0 && s < 3600) return `${Math.round(s / 60)} min ago`;
+    const midnight = new Date(now); midnight.setHours(0, 0, 0, 0);
+    if (ms >= midnight.getTime() && ms <= now) return `${Math.round(s / 3600)} h ago`;
+    const days = Math.ceil((midnight.getTime() - ms) / 86_400_000);
+    if (ms <= now && days === 1) return "Yesterday";
+    if (ms <= now && days < 7) return `${days} days ago`;
+  }
+  return short;
+}
+
+/** The name to show: without its extension when extensions are hidden (folders and dotfiles keep theirs). */
+export function displayName(name: string, isDir: boolean, showExtensions: boolean): string {
+  if (showExtensions || isDir) return name;
+  const i = name.lastIndexOf(".");
+  return i > 0 ? name.slice(0, i) : name;
 }
