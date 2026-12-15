@@ -156,6 +156,9 @@ test("a file menu opened at the very bottom shows its last item", async ({ page 
   await page.reload();
   await expect(page.locator("#files .it").first()).toBeVisible();
   const t = page.locator('#files .it[data-p$="/notes.txt"]');
+  // Measure only once the folder's entry animation has finished and the tile is in view.
+  await t.scrollIntoViewIfNeeded();
+  await page.waitForTimeout(400);
   const b = (await t.boundingBox())!;
   await t.click({ button: "right", position: { x: 10, y: b.height - 4 } });
   await page.waitForTimeout(250);
