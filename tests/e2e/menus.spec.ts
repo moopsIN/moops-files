@@ -131,3 +131,30 @@ test("menu-bar items run the same actions", async ({ page }) => {
   await page.evaluate(() => window.__mockfs!.menu("back"));
   await expect(page.locator("#crumbs .crumb").last()).toHaveText("Home");
 });
+
+test("menus near the window edges stay fully inside the window", async ({ page }) => {
+  // Regression: the menu measured itself mid-animation (scaled down) and overflowed the bottom.
+  const vp = page.viewportSize()!;
+  for (const [x, y] of [[vp.width - 40, vp.height - 12], [vp.width - 40, 90], [300, vp.height - 30]]) {
+    await page.mouse.click(x, y, { button: "right" });
+    const m = page.getByRole("menu");
+    if (!(await m.isVisible())) continue; // clicked somewhere without a menu
+    await page.waitForTimeout(250); // let the opening animation finish
+    const box = (await m.boundingBox())!;
+    expect(box.y, `top at ${x},${y}`).toBeGreaterThanOrEqual(0);
+    expect(box.y + box.height, `bottom at ${x},${y}`).toBeLessThanOrEqual(vp.height);
+    expect(box.x + box.width, `right at ${x},${y}`).toBeLessThanOrEqual(vp.width);
+    await page.keyboard.press("Escape");
+  }
+});
+
+test("a file menu opened at the very bottom shows its last item", async ({ page }) => {
+  await page.setViewportSize({ width: 1000, height: 520 });
+  await page.reload();
+  await expect(page.locator("#files .it").first()).toBeVisible();
+  const t = page.locator('#files .it[data-p$="/notes.txt"]');
+  const b = (await t.boundingBox())!;
+  await t.click({ button: "right", position: { x: 10, y: b.height - 4 } });
+  await page.waitForTimeout(250);
+  await expect(page.getByRole("menuitem", { name: /Delete forever/ })).toBeInViewport({ ratio: 1 });
+});

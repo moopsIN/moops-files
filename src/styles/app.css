@@ -220,7 +220,7 @@ dt { color: var(--mute); } dd { font-weight: 600; text-align: right; overflow-wr
 
 /* ---------- context menu ---------- */
 .menu {
-  position: fixed; z-index: 65; min-width: 236px; max-width: 320px; padding: 6px;
+  position: fixed; z-index: 65; min-width: 236px; max-width: 320px; padding: 6px; overflow-y: auto; overscroll-behavior: contain;
   background: var(--paper); color: var(--ink); border: var(--bw) solid var(--line); border-radius: var(--r);
   box-shadow: calc(var(--ds) + 1px) calc(var(--ds) + 1px) 0 var(--sh); animation: pop-menu 0.18s var(--spring);
 }

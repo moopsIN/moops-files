@@ -64,10 +64,14 @@ export function openMenu(entries: MenuEntry[], x: number, y: number, onPick: (id
   }
 
   document.body.append(menu);
-  // Keep inside the window: flip left / up when near the edges.
-  const r = menu.getBoundingClientRect();
-  const left = x + r.width > innerWidth - 8 ? Math.max(8, x - r.width) : x;
-  const top = y + r.height > innerHeight - 8 ? Math.max(8, innerHeight - r.height - 8) : y;
+  // Keep inside the window: flip left / shift up near the edges. Use the layout size (offset*),
+  // not getBoundingClientRect: the opening animation starts scaled down, which under-measured
+  // the menu and let it overflow the bottom of the window.
+  const margin = 8;
+  menu.style.maxHeight = `${innerHeight - margin * 2}px`; // taller than the window: scroll inside
+  const w = menu.offsetWidth, h = menu.offsetHeight;
+  const left = x + w > innerWidth - margin ? Math.max(margin, x - w) : x;
+  const top = y + h > innerHeight - margin ? Math.max(margin, innerHeight - h - margin) : y;
   menu.style.left = `${left}px`;
   menu.style.top = `${top}px`;
   menu.style.transformOrigin = `${left < x ? "right" : "left"} ${top < y ? "bottom" : "top"}`;
