@@ -114,3 +114,26 @@ test("tags and pins are kept in the settings file", async ({ page }) => {
   await page.getByRole("menu").getByRole("menuitem", { name: "Pin to sidebar" }).click();
   await expect.poll(() => page.evaluate(() => window.__mockfs!.settings().pins)).toEqual(["/Users/sample/Projects"]);
 });
+
+test("glass background is off by default and toggles from the Theme tab", async ({ page }) => {
+  await expect(page.locator("html")).not.toHaveClass(/\bglass\b/);
+  await openPanel(page);
+  const toggle = panel(page).getByLabel("Glass background");
+  await expect(toggle).not.toBeChecked();
+  await toggle.check();
+  await expect(page.locator("html")).toHaveClass(/\bglass\b/);
+  const bg = await page.locator(".app").evaluate((e) => getComputedStyle(e).backgroundColor);
+  expect(bg).toMatch(/rgba?\(.*,\s*0?\.\d+\)|color\(/); // see-through, not solid
+  await expect.poll(() => page.evaluate(() => window.__mockfs!.settings().glass)).toBe(true);
+  await panel(page).getByLabel("Glass background").uncheck();
+  await expect(page.locator("html")).not.toHaveClass(/\bglass\b/);
+  expect(await page.evaluate(() => window.__mockfs!.log.glass)).toEqual([true, false]);
+});
+
+test("glass background is disabled on Linux", async ({ page }) => {
+  await page.goto("/?os=linux");
+  await expect(page.locator("#files .it").first()).toBeVisible();
+  await openPanel(page);
+  await expect(panel(page).getByLabel(/Glass background/)).toBeDisabled();
+  await expect(panel(page)).toContainText("not available on Linux");
+});

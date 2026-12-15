@@ -6,6 +6,7 @@ import { startApp } from "./app";
 import { currentOs, isTauri } from "./platform";
 import { takeLegacyTagsAndPins } from "./prefs";
 import { createSettingsStore, DEFAULT_SETTINGS } from "./settings";
+import { applyGlass } from "./glass";
 import { applyTheme } from "./theme";
 import { mountFrame } from "./ui/shell";
 import { createToaster } from "./ui/toast";
@@ -29,6 +30,7 @@ async function boot() {
     });
   }
   applyTheme(store.get().theme, store.get().appearance);
+  if (store.get().glass) void applyGlass(true).then((on) => { if (!on) store.update({ glass: false }); });
 
   const frame = mountFrame(document.querySelector<HTMLDivElement>("#app")!, os, tauri);
   startApp(frame, os, (m, o) => toaster.show(m, o), store);
