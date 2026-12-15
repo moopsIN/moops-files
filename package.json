@@ -24,6 +24,7 @@
     "@tauri-apps/plugin-opener": "^2"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
     "@playwright/test": "^1.66.0",
     "@tauri-apps/cli": "^2",
     "jsdom": "^31.3.0",

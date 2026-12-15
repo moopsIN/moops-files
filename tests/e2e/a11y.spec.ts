@@ -1,0 +1,54 @@
+import AxeBuilder from "@axe-core/playwright";
+import { expect, test, type Page } from "@playwright/test";
+
+async function scan(page: Page, include?: string) {
+  let b = new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]);
+  if (include) b = b.include(include);
+  const r = await b.analyze();
+  return r.violations.map((v) => ({
+    id: v.id,
+    impact: v.impact,
+    help: v.help,
+    nodes: v.nodes.slice(0, 3).map((n) => n.target.join(" ")),
+  }));
+}
+
+test.beforeEach(async ({ page }) => {
+  await page.goto("/");
+  await expect(page.locator("#files .it").first()).toBeVisible();
+});
+
+for (const scheme of ["light", "dark"] as const) {
+  test(`main window has no WCAG A/AA violations (${scheme})`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme: scheme });
+    await page.locator('#files .it[data-p$="/notes.txt"]').click();
+    expect(await scan(page)).toEqual([]);
+  });
+}
+
+test("list view has no violations", async ({ page }) => {
+  await page.getByRole("button", { name: "List view" }).click();
+  expect(await scan(page)).toEqual([]);
+});
+
+test("right-click menu has no violations", async ({ page }) => {
+  await page.locator('#files .it[data-p$="/notes.txt"]').click({ button: "right" });
+  await expect(page.getByRole("menu")).toBeVisible();
+  expect(await scan(page, ".menu")).toEqual([]);
+});
+
+test("theme panel has no violations, both tabs", async ({ page }) => {
+  await page.locator("#theme-btn").click();
+  const panel = page.getByRole("dialog", { name: "Theme and settings" });
+  await expect(panel).toBeVisible();
+  expect(await scan(page, ".themepanel")).toEqual([]);
+  await panel.getByRole("tab", { name: "Settings" }).click();
+  expect(await scan(page, ".themepanel")).toEqual([]);
+});
+
+test("confirm dialog has no violations", async ({ page }) => {
+  await page.locator('#files .it[data-p$="/notes.txt"]').click();
+  await page.keyboard.press("Shift+Delete");
+  await expect(page.getByRole("alertdialog")).toBeVisible();
+  expect(await scan(page, ".modal")).toEqual([]);
+});
