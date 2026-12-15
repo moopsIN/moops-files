@@ -248,6 +248,8 @@ export function mountSettingsPage(o: SettingsPageOptions): SettingsPage {
           { label: "Version", keywords: "version update", control: () => `<span class="val">${esc(version || "…")}</span>` },
           { label: "System", control: () => `<span class="val">${OS_NAME[o.os]}</span>` },
           { label: "Built with", control: () => `<span class="val">Rust and Tauri 2</span>` },
+          { label: "Licence", control: () => `<span class="val">MIT</span>` },
+          { label: "Newer versions", hint: "New releases are on GitHub. Files by Moops doesn't update itself yet.", keywords: "update upgrade release download", control: () => btn("releases", "Open") },
           { label: "Source code", hint: "github.com/moopsIN/moops-files", keywords: "github repo", control: () => btn("repo", "Open") },
         ] },
       ],
@@ -439,6 +441,7 @@ export function mountSettingsPage(o: SettingsPageOptions): SettingsPage {
       case "places-reset": return set({ placeOrder: [] });
       case "reveal": if (settingsPath) await api.reveal(settingsPath).catch((err) => o.toast(asAppError(err).message)); return;
       case "repo": return void api.openUrl(REPO).catch((err) => o.toast(asAppError(err).message));
+      case "releases": return void api.openUrl(`${REPO}/releases`).catch((err) => o.toast(asAppError(err).message));
       case "forget-views": clearFolderViews(); o.onSettings({}); return o.toast("Every folder uses the default view again");
       case "clear-notes": {
         const ok = await confirmDialog({ title: "Clear all folder notes?", body: `This deletes the notes of ${notesCount} ${notesCount === 1 ? "folder" : "folders"}. It can’t be undone.`, confirm: "Clear notes", danger: true });
