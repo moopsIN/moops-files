@@ -1,16 +1,16 @@
 // Themes: built-in presets, applying a theme, and a readability (contrast) check.
 import type { Appearance, Theme } from "./api";
 
-const P = (name: string, ground: string, pastels: string[], accent: string, folder: string): Theme =>
-  ({ name, ground, pastels, accent, folder, radius: 14, shadow: 1.5, mascot: "#5f7d3a" });
+const P = (name: string, ground: string, pastels: string[], accent: string, folder: string, mascot: string): Theme =>
+  ({ name, ground, pastels, accent, folder, radius: 14, shadow: 1.5, mascot });
 
 export const PRESETS: Theme[] = [
-  P("Sherbet", "#ffe9d9", ["#ffc8dd", "#bde0fe", "#caf0c4", "#fff1a6", "#dcc8ff"], "#ff5d8f", "#ffd166"),
-  P("Mint", "#d6f5e6", ["#ffd6e0", "#c4e4ff", "#b5efce", "#fdf3b0", "#d9ccff"], "#2ec4a6", "#8ee3c8"),
-  P("Lilac", "#ebe2ff", ["#ffcfe6", "#cfe0ff", "#d6f5d0", "#fff0b8", "#cdb8ff"], "#9d7bff", "#c9b3ff"),
-  P("Lemon", "#fff5c2", ["#ffd1dc", "#c8e7ff", "#d4f5c4", "#ffe48a", "#e2d4ff"], "#ff9f1c", "#ffd23f"),
-  P("Sky", "#dcefff", ["#ffd3e2", "#b8dcff", "#cdf3d8", "#fff3b5", "#d8d0ff"], "#3a86ff", "#9ecbff"),
-  P("Peach", "#ffe0cc", ["#ffc4c4", "#cde4ff", "#d9f2c6", "#ffe9a8", "#e6cfff"], "#ff7a45", "#ffb88a"),
+  P("Sherbet", "#ffe9d9", ["#ffc8dd", "#bde0fe", "#caf0c4", "#fff1a6", "#dcc8ff"], "#ff5d8f", "#ffd166", "#5f7d3a"),
+  P("Mint", "#d6f5e6", ["#ffd6e0", "#c4e4ff", "#b5efce", "#fdf3b0", "#d9ccff"], "#2ec4a6", "#8ee3c8", "#2f8379"),
+  P("Lilac", "#ebe2ff", ["#ffcfe6", "#cfe0ff", "#d6f5d0", "#fff0b8", "#cdb8ff"], "#9d7bff", "#c9b3ff", "#7f5aa8"),
+  P("Lemon", "#fff5c2", ["#ffd1dc", "#c8e7ff", "#d4f5c4", "#ffe48a", "#e2d4ff"], "#ff9f1c", "#ffd23f", "#3f6b45"),
+  P("Sky", "#dcefff", ["#ffd3e2", "#b8dcff", "#cdf3d8", "#fff3b5", "#d8d0ff"], "#3a86ff", "#9ecbff", "#4a83c4"),
+  P("Peach", "#ffe0cc", ["#ffc4c4", "#cde4ff", "#d9f2c6", "#ffe9a8", "#e6cfff"], "#ff7a45", "#ffb88a", "#b4506f"),
 ];
 export const DEFAULT_THEME = PRESETS[0];
 
@@ -65,7 +65,8 @@ export function contrastWarnings(t: Theme): string[] {
   return checks.filter(([, c]) => contrast(c, INK) < MIN_CONTRAST).map(([name]) => name);
 }
 
-/** Same look (ignores the name and Moops' colour, which presets don't set). */
+/** Same look, Moops' colour included (each preset has its own); ignores the name. */
 export const sameTheme = (a: Theme, b: Theme) =>
   a.ground === b.ground && a.accent === b.accent && a.folder === b.folder && a.radius === b.radius && a.shadow === b.shadow &&
+  (a.mascot || "#5f7d3a").toLowerCase() === (b.mascot || "#5f7d3a").toLowerCase() &&
   a.pastels.every((c, i) => c === b.pastels[i]);

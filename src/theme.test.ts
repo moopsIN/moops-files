@@ -34,10 +34,20 @@ describe("applyTheme", () => {
   it("compares themes by their colours and shape, not name", () => {
     expect(sameTheme({ ...DEFAULT_THEME, name: "Other" }, DEFAULT_THEME)).toBe(true);
     expect(sameTheme({ ...DEFAULT_THEME, radius: 2 }, DEFAULT_THEME)).toBe(false);
+    expect(sameTheme({ ...DEFAULT_THEME, mascot: "#7f5aa8" }, DEFAULT_THEME)).toBe(false);
+  });
+
+  it("gives every preset its own Moops colour from the Moops swatches", () => {
+    const swatches = MOOPS_COLOURS.map((c) => c.hex);
+    const picks = PRESETS.map((p) => p.mascot);
+    expect(new Set(picks).size).toBe(PRESETS.length);
+    for (const m of picks) expect(swatches).toContain(m);
+    expect(DEFAULT_THEME.mascot).toBe("#5f7d3a"); // matches the Rust default
   });
 });
 
 import { FOLDER_COLOURS } from "./theme";
+import { MOOPS_COLOURS } from "./ui/mascot";
 
 describe("folder colours", () => {
   it("include every preset's folder colour", () => {

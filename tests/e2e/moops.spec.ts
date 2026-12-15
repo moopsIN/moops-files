@@ -78,3 +78,17 @@ test("reduced motion: Moops stays still", async ({ page }) => {
   const anim = await page.locator("#moops .mo-body").evaluate((e) => getComputedStyle(e).animationName);
   expect(anim).toBe("none");
 });
+
+test("each preset brings its own Moops colour", async ({ page }) => {
+  await open(page);
+  await page.locator("#theme-btn").click();
+  const panel = page.getByRole("dialog", { name: "Theme and settings" });
+  await panel.locator('.pre[data-theme-name="Lilac"]').click();
+  await expect.poll(() => page.locator("#moops .mo-skin").evaluate((e) => getComputedStyle(e).fill)).toBe("rgb(127, 90, 168)");
+  await expect(panel.locator('.pre[data-theme-name="Lilac"]')).toHaveAttribute("aria-pressed", "true");
+  // Changing Moops' colour afterwards makes it a custom look, like any other colour change.
+  await panel.getByRole("tab", { name: "Colours" }).click();
+  await panel.getByRole("button", { name: "Teal Moops" }).click();
+  await panel.getByRole("tab", { name: "Presets" }).click();
+  await expect(panel.locator('.pre[data-theme-name="Lilac"]')).toHaveAttribute("aria-pressed", "false");
+});
