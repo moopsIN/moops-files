@@ -64,10 +64,10 @@ test("a folder without permission shows a friendly error", async ({ page }) => {
 test("sort, hidden toggle and search", async ({ page }) => {
   await tile(page, "Downloads").dblclick();
   await page.locator("#sort").selectOption("size");
-  await expect.poll(() => names(page)).toEqual(["Many files", "wallpaper.jpg", "font-pack.zip", "podcast-ep12.mp3", "installer.dmg"]);
+  await expect.poll(() => names(page)).toEqual(["Huge folder", "Many files", "wallpaper.jpg", "font-pack.zip", "podcast-ep12.mp3", "installer.dmg"]);
   await page.getByRole("button", { name: "List view" }).click();
   await page.locator(".lh button", { hasText: "Size" }).click(); // flip to descending
-  expect(await names(page)).toEqual(["Many files", "installer.dmg", "podcast-ep12.mp3", "font-pack.zip", "wallpaper.jpg"]);
+  expect(await names(page)).toEqual(["Many files", "Huge folder", "installer.dmg", "podcast-ep12.mp3", "font-pack.zip", "wallpaper.jpg"]);
   await page.locator("#places button", { hasText: "Home" }).click();
   await page.getByRole("button", { name: "Show hidden files" }).click();
   await expect(tile(page, ".zshrc")).toBeVisible();
@@ -112,11 +112,32 @@ test("view and size are remembered per folder; new folders use the default view"
   await expect(page.locator("#files")).toHaveClass(/\blist\b/);
 });
 
-test("a 5,000-file folder renders completely", async ({ page }) => {
+test("big folders render only what's on screen, and every item is still reachable", async ({ page }) => {
   await page.locator("#places button", { hasText: "Downloads" }).click();
-  await tile(page, "Many files").dblclick();
-  await expect(page.locator("#files .it")).toHaveCount(5000, { timeout: 15000 });
-  await expect(page.locator("#st")).toContainText("5000 items");
+  const t0 = Date.now();
+  await tile(page, "Huge folder").dblclick();
+  await expect(tile(page, "log-00001.txt")).toBeVisible();
+  const openMs = Date.now() - t0;
+  expect(openMs, "10,000-file folder opens in under 1.5 s").toBeLessThan(1500);
+  await expect(page.locator("#st")).toContainText("10000 items");
+  expect(await page.locator("#files .it").count()).toBeLessThan(600); // windowed, not 10,000 nodes
+  // Keyboard reaches the far end; End jumps to the last item and brings it into view.
+  await page.locator("#files").focus();
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("End");
+  await expect(tile(page, "log-10000.txt")).toBeInViewport();
+  await expect(tile(page, "log-10000.txt")).toHaveClass(/\bsel\b/);
+  // Scrolling to the middle draws the middle.
+  await page.locator("#files").evaluate((el) => { el.scrollTop = el.scrollHeight / 2; });
+  await expect(page.locator("#files .it").first()).not.toHaveAttribute("data-p", /log-00001/);
+  // Select all covers every item, rendered or not.
+  await page.keyboard.press("ControlOrMeta+a");
+  await expect(page.locator("#st")).toContainText("10000 selected");
+  // List view and bigger icons still work when windowed.
+  await page.getByRole("button", { name: "List view" }).click();
+  await page.locator("#sz").fill("140");
+  await page.keyboard.press("Home");
+  await expect(tile(page, "log-00001.txt")).toBeInViewport();
 });
 
 test("slow folders show an Opening… status until they load", async ({ page }) => {

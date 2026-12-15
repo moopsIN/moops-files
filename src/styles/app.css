@@ -210,6 +210,14 @@ dt { color: var(--mute); } dd { font-weight: 600; text-align: right; overflow-wr
 #st2.bump { display: inline-block; animation: jelly 0.4s var(--spring); }
 #st2:not(:empty) { color: var(--ink); font-weight: 600; }
 
+/* ---------- big folders: windowed rendering (ui/virtual.ts) ---------- */
+.files.virtual { display: block; }
+.vspace { position: relative; }
+.vwin { position: absolute; top: 0; left: 0; right: 0; will-change: transform; }
+.files.virtual.grid .vwin { display: grid; grid-template-columns: repeat(auto-fill, minmax(calc(var(--sz) + 34px), 1fr)); gap: 12px 8px; }
+.files.virtual.compact .vwin { display: grid; grid-template-columns: repeat(auto-fill, minmax(calc(var(--sz) * 1.2 + 120px), 1fr)); gap: 6px; }
+.files.virtual.list .vwin { display: flex; flex-direction: column; gap: 4px; }
+
 /* ---------- file operations ---------- */
 .it.cut { opacity: 0.45; }
 .it.cut:not(.sel) { border-style: dashed; border-color: var(--line); }

@@ -13,14 +13,14 @@ import { driveIcon, esc, fileIcon, folderIcon, KINDS } from "./ui/icons";
 import { confirmDialog } from "./ui/confirm";
 import { closeMenu, isMenuOpen, openMenu, type MenuEntry } from "./ui/contextmenu";
 import { showProgress, type ProgressCard } from "./ui/progress";
+import { createVirtualWindow, type VirtualWindow } from "./ui/virtual";
 import type { Frame, View } from "./ui/shell";
 import type { ToastOptions } from "./ui/toast";
 
 const PLACE_FILLS: Record<string, string> = {
   home: "var(--p1)", desktop: "var(--p2)", documents: "var(--p3)", downloads: "var(--p4)", pictures: "var(--p5)", music: "var(--p1)",
 };
-const FIRST_CHUNK = 300; // items rendered at once; the rest stream in per frame
-const CHUNK = 800;
+const VIRTUAL_AT = 1000; // folders bigger than this render only the rows on screen
 
 interface State {
   os: Os;
@@ -58,6 +58,7 @@ export function startApp(frame: Frame, os: Os, toast: Toast, store: SettingsStor
   let clip: { mode: ClipMode; paths: string[] } | null = null;
   const fresh = new Set<string>(); // paths to animate in on the next render
   let renaming = false;
+  let virt: VirtualWindow | null = null;
   let tags: Tags = store.get().tags;
   let pins: string[] = store.get().pins;
   /** Update tags/pins in memory and in the settings file. */
@@ -210,8 +211,10 @@ export function startApp(frame: Frame, os: Os, toast: Toast, store: SettingsStor
   function renderFiles(enter: boolean) {
     const token = ++renderToken;
     const list = S.visible;
-    const big = list.length > FIRST_CHUNK;
-    files.className = `files ${S.view}${enter && !big ? " enter" : ""}${big ? " big" : ""}`;
+    const big = list.length > VIRTUAL_AT;
+    virt?.destroy();
+    virt = null;
+    files.className = `files ${S.view}${enter && !big ? " enter" : ""}${big ? " virtual" : ""}`;
     if (enter && !big) setTimeout(() => token === renderToken && files.classList.remove("enter"), 900);
     if (enter) files.scrollTop = 0;
 
@@ -227,15 +230,15 @@ export function startApp(frame: Frame, os: Os, toast: Toast, store: SettingsStor
       const head = S.view === "list"
         ? `<div class="lh"><button data-sort="name" class="${cls("name")}">Name</button><button data-sort="kind" class="k${cls("kind")}">Kind</button><button data-sort="size" class="sz${cls("size")}">Size</button><button data-sort="date" class="dt${cls("date")}">Modified</button></div>`
         : "";
-      files.innerHTML = head + list.slice(0, FIRST_CHUNK).map(itemHtml).join("");
-      let at = FIRST_CHUNK;
-      const more = () => {
-        if (token !== renderToken || at >= list.length) return;
-        files.insertAdjacentHTML("beforeend", list.slice(at, at + CHUNK).map((e, i) => itemHtml(e, at + i)).join(""));
-        at += CHUNK;
-        requestAnimationFrame(more);
-      };
-      if (big) requestAnimationFrame(more);
+      if (big) {
+        virt = createVirtualWindow(files, {
+          count: list.length,
+          head,
+          render: (from, to) => list.slice(from, to).map((e, i) => itemHtml(e, from + i)).join(""),
+        });
+      } else {
+        files.innerHTML = head + list.map(itemHtml).join("");
+      }
       fresh.clear();
     }
     renderStatus();
@@ -315,6 +318,7 @@ export function startApp(frame: Frame, os: Os, toast: Toast, store: SettingsStor
     document.documentElement.style.setProperty("--sz", `${S.size}px`);
     $<HTMLInputElement>("#sz").value = String(S.size);
     $("#szv").textContent = `${S.size}px`;
+    virt?.refresh();
   }
   const saveView = () => setFolderView(S.path, { view: S.view, size: S.size });
   function setView(v: View) { S.view = v; saveView(); renderBar(); renderFiles(true); }
@@ -408,11 +412,14 @@ export function startApp(frame: Frame, os: Os, toast: Toast, store: SettingsStor
   }
 
   function columns(): number {
+    if (virt) return virt.cols();
     if (S.view === "list") return 1;
     return getComputedStyle(files).gridTemplateColumns.split(" ").length || 1;
   }
   function move(step: number) {
-    S.sel = moveSelection(S.sel, S.visible.map((e) => e.path), step);
+    const order = S.visible.map((e) => e.path);
+    S.sel = moveSelection(S.sel, order, step);
+    if (virt && S.sel.anchor) virt.revealIndex(order.indexOf(S.sel.anchor));
     syncSelection();
     const el = files.querySelector<HTMLElement>(`.it[data-p="${CSS.escape(S.sel.anchor ?? "")}"]`);
     el?.scrollIntoView({ block: "nearest" });
@@ -462,6 +469,8 @@ export function startApp(frame: Frame, os: Os, toast: Toast, store: SettingsStor
     if (k === "arrowleft") return run(() => move(-1));
     if (k === "arrowdown") return run(() => move(S.sel.anchor ? columns() : 0));
     if (k === "arrowup") return run(() => move(-columns()));
+    if (k === "home") return run(() => move(-S.visible.length));
+    if (k === "end") return run(() => move(S.visible.length));
     if (k === "escape") { S.sel = emptySelection(); syncSelection(); }
   });
 

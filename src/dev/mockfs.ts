@@ -16,6 +16,9 @@ const f = (kind: Kind, size: number, age = 2): Node => ({ kind, size, age });
 const many: Record<string, Node> = {};
 for (let i = 1; i <= 5000; i++) many[`photo-${String(i).padStart(4, "0")}.jpg`] = f("img", 1.2 * MB + i * 97, i % 300);
 
+const huge: Record<string, Node> = {};
+for (let i = 1; i <= 10000; i++) huge[`log-${String(i).padStart(5, "0")}.txt`] = f("doc", 2 * KB + i, i % 400);
+
 const TREE: Node = dir({
   Users: dir({
     sample: dir({
@@ -41,6 +44,7 @@ const TREE: Node = dir({
         "podcast-ep12.mp3": f("audio", 58 * MB, 2),
         "wallpaper.jpg": f("img", 3.2 * MB, 3),
         "Many files": dir(many, 0),
+        "Huge folder": dir(huge, 0),
       }, 0),
       Pictures: dir({ Holidays: dir({ "beach-01.jpg": f("img", 3.6 * MB), "hike.mp4": f("video", 210 * MB) }), "cat.jpg": f("img", 2.8 * MB) }),
       Music: dir({ "Lo-fi mix.mp3": f("audio", 96 * MB) }),
