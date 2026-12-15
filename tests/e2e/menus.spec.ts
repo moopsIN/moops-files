@@ -86,14 +86,15 @@ test("pin a folder to the sidebar, open it from there, then unpin", async ({ pag
   await expect(page.locator("#pins-h")).toBeHidden();
 });
 
-test("empty-space menu: new folder, view and sort chips, hidden files", async ({ page }) => {
+test("empty-space menu: new folder and hidden files; view and sort stay in the toolbar", async ({ page }) => {
   await openFolder(page, "Music");
   const files = page.locator("#files");
   const box = (await files.boundingBox())!;
   await page.mouse.click(box.x + box.width - 20, box.y + box.height - 20, { button: "right" });
   await expect(item(page, /^New folder/)).toBeVisible();
-  await menu(page).getByRole("menuitemradio", { name: "list view" }).click();
-  await expect(files).toHaveClass(/\blist\b/);
+  await expect(menu(page).getByRole("group")).toHaveCount(0); // no View / Sort chip rows
+  await menu(page).getByRole("menuitemcheckbox", { name: /Show hidden files/ }).click();
+  await expect(page.locator("#hid")).toHaveAttribute("aria-pressed", "true");
   await page.mouse.click(box.x + box.width - 20, box.y + box.height - 20, { button: "right" });
   await item(page, /^New folder/).click();
   await expect(page.locator("#files .rename")).toHaveValue("untitled folder");

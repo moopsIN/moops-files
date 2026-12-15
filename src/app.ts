@@ -756,8 +756,6 @@ export function startApp(frame: Frame, os: Os, toast: Toast, store: SettingsStor
       { id: "new-file", label: "New file", shortcut: sc("new-file"), disabled: !!S.error },
       { id: "paste", label: "Paste", shortcut: sc("paste"), disabled: !!S.error },
       { sep: true },
-      { label: "View", chips: (["grid", "list", "compact"] as View[]).map((v) => ({ id: `view:${v}`, label: v[0].toUpperCase() + v.slice(1), aria: `${v} view`, on: S.view === v })) },
-      { label: "Sort", chips: (["name", "date", "size", "kind"] as SortKey[]).map((k) => ({ id: `sort:${k}`, label: k[0].toUpperCase() + k.slice(1), aria: `Sort by ${k}`, on: S.sort === k })) },
       { id: "hidden", label: "Show hidden files", shortcut: sc("hidden"), checked: S.hidden },
       { sep: true },
       { id: "refresh", label: "Refresh", shortcut: sc("refresh") },
