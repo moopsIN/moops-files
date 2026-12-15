@@ -84,6 +84,11 @@ export const api = {
   },
   pickSettingsExport: () =>
     saveDialog({ title: "Export settings", defaultPath: "MoopsFiles settings.json", filters: [{ name: "MoopsFiles settings", extensions: ["json"] }] }),
+  /** Folder notes (SQLite, up to 300 characters each). */
+  noteGet: (path: string) => invoke<string>("note_get", { path }),
+  noteSet: (path: string, text: string) => invoke<void>("note_set", { path, text }),
+  notesCount: () => invoke<number>("notes_count"),
+  notesClear: () => invoke<void>("notes_clear"),
   appVersion: () => invoke<string>("plugin:app|version"),
   openUrl: (url: string) => invoke<void>("plugin:opener|open_url", { url }),
   autostartGet: () => invoke<boolean>("autostart_get"),
@@ -165,7 +170,6 @@ export interface Settings {
   dateFormat: "short" | "long" | "relative" | "iso";
   sizeUnits: "binary" | "decimal";
   showExtensions: boolean;
-  recentActions: number;
   watchFolders: boolean;
   hiddenPlaces: string[];
   placeOrder: string[];

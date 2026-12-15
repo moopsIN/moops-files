@@ -142,7 +142,7 @@ const MOCK_DEFAULTS: Settings = {
   version: 1, appearance: "auto", defaultView: "grid", defaultSize: 88, startFolder: "home", customFolder: null, lastFolder: null,
   showHidden: false, confirmTrash: false, showMascot: true, sidebarCollapsed: false, closedGroups: [],
   defaultSort: "name", sortDescending: false, foldersFirst: true, openOn: "double", dateFormat: "short", sizeUnits: "binary",
-  showExtensions: true, recentActions: 6, watchFolders: true, hiddenPlaces: [], placeOrder: [], showDrives: true,
+  showExtensions: true, watchFolders: true, hiddenPlaces: [], placeOrder: [], showDrives: true,
   motion: "system", density: "comfortable", menuFile: [], menuFolder: [], menuHidden: [], terminal: "auto",
   tags: {}, pins: [],
   theme: { name: "Sherbet", ground: "#ffe9d9", pastels: ["#ffc8dd", "#bde0fe", "#caf0c4", "#fff1a6", "#dcc8ff"], accent: "#ff5d8f", folder: "#ffd166", radius: 14, shadow: 1.5, mascot: "#5f7d3a" },
@@ -151,6 +151,13 @@ const MOCK_DEFAULTS: Settings = {
 let mockSettings: Settings = { ...MOCK_DEFAULTS, ...JSON.parse(localStorage.getItem("mock:settings") ?? "{}") };
 const userThemes = new Map<string, Theme>();
 let autostart = false;
+// Folder notes, like the SQLite table on the Rust side (path → text).
+const notes = new Map<string, string>();
+function moveNotes(from: string, to: string) {
+  for (const [k, v] of [...notes]) {
+    if (k === from || k.startsWith(`${from}/`)) { notes.delete(k); notes.set(to + k.slice(from.length), v); }
+  }
+}
 const importable: Record<string, Theme> = {
   "/Users/sample/Downloads/night.moopstheme.json": {
     name: "Night Market", ground: "#ffd6a5", pastels: ["#ffadad", "#a0c4ff", "#caffbf", "#fdffb6", "#bdb2ff"],
@@ -241,6 +248,7 @@ declare global {
       slow: (path: string) => void;
       removeExternal: (path: string) => Promise<void>;
       settings: () => Settings;
+      notes: () => Record<string, string>;
     };
   }
 }
@@ -282,16 +290,40 @@ export function installMockFs(): void {
         return create(a.parent, a.name, "dir");
       case "create_file":
         return create(a.parent, a.name, "doc");
-      case "rename_item":
-        return renameItem(a.path, a.newName);
-      case "transfer":
-        return transfer((args as { targets: string[] }).targets, a.dest, a.mode as "copy" | "move");
+      case "rename_item": {
+        const np = renameItem(a.path, a.newName);
+        moveNotes(a.path, np);
+        return np;
+      }
+      case "transfer": {
+        const targets = (args as { targets: string[] }).targets;
+        const out = transfer(targets, a.dest, a.mode as "copy" | "move");
+        if (a.mode === "move") targets.forEach((t, i) => moveNotes(t, out[i]));
+        return out;
+      }
       case "trash_items":
         return trashItems((args as { targets: string[] }).targets);
       case "restore_items":
         return restoreItems((args as { items: Trashed[] }).items);
-      case "delete_permanently":
-        return deleteForever((args as { targets: string[] }).targets);
+      case "delete_permanently": {
+        const targets = (args as { targets: string[] }).targets;
+        deleteForever(targets);
+        for (const k of [...notes.keys()]) if (targets.some((t) => k === t || k.startsWith(`${t}/`))) notes.delete(k);
+        return null;
+      }
+      case "note_get":
+        return notes.get(a.path) ?? "";
+      case "note_set": {
+        const text = (args as { text: string }).text;
+        if ([...text].length > 300) throw err("invalidName", "Notes can be up to 300 characters");
+        if (text.trim()) notes.set(a.path, text); else notes.delete(a.path);
+        return null;
+      }
+      case "notes_count":
+        return notes.size;
+      case "notes_clear":
+        notes.clear();
+        return null;
       case "open_path":
         log.opened.push(a.path);
         return null;
@@ -439,5 +471,6 @@ export function installMockFs(): void {
       await emit("dir-changed", path);
     },
     settings: () => mockSettings,
+    notes: () => Object.fromEntries(notes),
   };
 }

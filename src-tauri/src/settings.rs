@@ -139,8 +139,6 @@ pub struct Settings {
     /// "binary" (1 KB = 1024 B) | "decimal" (1 KB = 1000 B)
     pub size_units: String,
     pub show_extensions: bool,
-    /// How many entries Recent actions keeps (3–20).
-    pub recent_actions: u32,
     pub watch_folders: bool,
     /// Sidebar places the user hid (place ids, or "trash").
     pub hidden_places: Vec<String>,
@@ -185,7 +183,6 @@ impl Default for Settings {
             date_format: "short".into(),
             size_units: "binary".into(),
             show_extensions: true,
-            recent_actions: 6,
             watch_folders: true,
             hidden_places: Vec::new(),
             place_order: Vec::new(),
@@ -257,7 +254,6 @@ impl Settings {
         pick(&mut self.size_units, &["binary", "decimal"], &d.size_units);
         pick(&mut self.motion, &["system", "reduce"], &d.motion);
         pick(&mut self.density, &["comfortable", "compact"], &d.density);
-        self.recent_actions = self.recent_actions.clamp(3, 20);
         for list in [
             &mut self.hidden_places,
             &mut self.place_order,
@@ -436,7 +432,7 @@ mod tests {
         fs::write(
             d.path().join("settings.json"),
             r#"{"defaultSort":"colour","openOn":"single","dateFormat":"iso","sizeUnits":"x",
-                "recentActions":99,"motion":"reduce","density":"tiny","terminal":"",
+                "motion":"reduce","density":"tiny","terminal":"",
                 "menuFile":["open","-","-","open","bad key!"],"hiddenPlaces":["music","music"]}"#,
         )
         .unwrap();
@@ -445,7 +441,6 @@ mod tests {
         assert_eq!(s.open_on, "single");
         assert_eq!(s.date_format, "iso");
         assert_eq!(s.size_units, "binary");
-        assert_eq!(s.recent_actions, 20);
         assert_eq!(s.motion, "reduce");
         assert_eq!(s.density, "comfortable");
         assert_eq!(s.terminal, "auto");

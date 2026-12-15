@@ -25,7 +25,8 @@ export interface SettingsPageOptions {
   /** Pinned folders, and replacing them (order or removal). */
   pins: () => string[];
   setPins: (pins: string[]) => void;
-  clearActivity: () => void;
+  /** All folder notes were cleared (the open note empties). */
+  onNotesCleared: () => void;
   /** The page opened or closed (the app swaps what's on screen). */
   onToggle: (open: boolean) => void;
 }
@@ -75,6 +76,7 @@ export function mountSettingsPage(o: SettingsPageOptions): SettingsPage {
   let autostart: boolean | null = null;
   let version = "";
   let settingsPath = "";
+  let notesCount: number | null = null;
   const st = () => o.store.get();
 
   const tc = createThemeControls({ store: o.store, toast: o.toast, render: () => renderPage(), onSettings: o.onSettings });
@@ -150,9 +152,8 @@ export function mountSettingsPage(o: SettingsPageOptions): SettingsPage {
             { label: "Watch folders for changes", hint: "Shows new and changed files right away. Turn off for slow network drives.", keywords: "refresh auto watch network",
               control: () => sw("watchFolders", "Watch folders for changes") },
           ] },
-          { title: "Recent actions", rows: [
-            { label: "Keep the last", hint: "Actions in the Recent actions card, each with Undo where possible.", keywords: "undo history recent",
-              control: () => range("recentActions", "Recent actions to keep", 3, 20, 1, "") },
+          { title: "Folder notes", rows: [
+            { label: "Notes", hint: "The Notes card keeps a short note (up to 300 characters) for each folder, saved as you type. Notes follow folders you rename or move in MoopsFiles.", keywords: "notes memo jot paper", control: () => "" },
           ] },
         ];
       },
@@ -230,7 +231,8 @@ export function mountSettingsPage(o: SettingsPageOptions): SettingsPage {
         ] },
         { title: "Start over", rows: [
           { label: "Forget folder views", hint: "Every folder goes back to the default view and icon size.", keywords: "reset views size", control: () => btn("forget-views", "Forget") },
-          { label: "Clear recent actions", hint: "Empties the Recent actions card.", keywords: "undo history", control: () => btn("clear-activity", "Clear") },
+          { label: "Clear all folder notes", hint: notesCount === null ? "…" : notesCount === 0 ? "No folder has a note yet." : `${notesCount} ${notesCount === 1 ? "folder has" : "folders have"} a note, kept in a small database on this computer.`, keywords: "notes memo delete",
+            control: () => btn("clear-notes", "Clear…", notesCount ? "" : "disabled") },
           { label: "Reset all settings", hint: "Back to how MoopsFiles came. Tags and pinned folders are kept.", keywords: "defaults factory", control: () => btn("reset", "Reset…", 'style="--b:var(--p1)"') },
         ] },
       ],
@@ -435,7 +437,19 @@ export function mountSettingsPage(o: SettingsPageOptions): SettingsPage {
       case "reveal": if (settingsPath) await api.reveal(settingsPath).catch((err) => o.toast(asAppError(err).message)); return;
       case "repo": return void api.openUrl(REPO).catch((err) => o.toast(asAppError(err).message));
       case "forget-views": clearFolderViews(); o.onSettings({}); return o.toast("Every folder uses the default view again");
-      case "clear-activity": o.clearActivity(); return o.toast("Cleared recent actions");
+      case "clear-notes": {
+        const ok = await confirmDialog({ title: "Clear all folder notes?", body: `This deletes the notes of ${notesCount} ${notesCount === 1 ? "folder" : "folders"}. It can’t be undone.`, confirm: "Clear notes", danger: true });
+        if (!ok) return;
+        try {
+          await api.notesClear();
+          notesCount = 0;
+          o.onNotesCleared();
+          o.toast("Cleared all folder notes");
+        } catch (err) {
+          o.toast(asAppError(err).message);
+        }
+        return renderPage();
+      }
       case "export": {
         const path = await api.pickSettingsExport().catch(() => null);
         if (!path) return;
@@ -516,6 +530,7 @@ export function mountSettingsPage(o: SettingsPageOptions): SettingsPage {
     void api.autostartGet().then((v) => { autostart = v; renderPage(); }, () => { autostart = false; renderPage(); });
     if (!version) void api.appVersion().then((v) => { version = v; renderPage(); }, () => {});
     if (!settingsPath) void api.settingsFile().then((p) => { settingsPath = p; renderPage(); }, () => {});
+    void api.notesCount().then((n) => { notesCount = n; renderPage(); }, () => { notesCount = 0; renderPage(); });
     void tc.refreshUserThemes();
   }
 

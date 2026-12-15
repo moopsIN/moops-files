@@ -136,6 +136,7 @@ export function startApp(frame: Frame, os: Os, toast: Toast, store: SettingsStor
     refresh(true);
     files.focus({ preventScroll: true });
     updateStorage();
+    loadNote();
     if (path !== TRASH) {
       if (store.get().watchFolders) void api.watch(path).catch(() => {}); // live updates are a bonus; browsing works without them
       store.update({ lastFolder: path });
@@ -508,13 +509,12 @@ export function startApp(frame: Frame, os: Os, toast: Toast, store: SettingsStor
     S.hidden = st.showHidden;
     if ("defaultSort" in patch || "sortDescending" in patch) { S.sort = st.defaultSort; S.dir = st.sortDescending ? -1 : 1; }
     if ("watchFolders" in patch && st.watchFolders && S.path !== TRASH && S.path) void api.watch(S.path).catch(() => {});
-    if ("recentActions" in patch) { activity.length = Math.min(activity.length, st.recentActions); }
     const html = document.documentElement.classList;
     html.toggle("no-moops", !st.showMascot);
     html.toggle("motion-reduce", st.motion === "reduce");
     html.toggle("dense", st.density === "compact");
     frame.toggleSide(st.sidebarCollapsed);
-    if (S.path) { refresh(false); updateStorage(); renderActivity(); }
+    if (S.path) { refresh(false); updateStorage(); }
   }
 
   function columns(): number {
@@ -881,16 +881,16 @@ export function startApp(frame: Frame, os: Os, toast: Toast, store: SettingsStor
     await api.openTerminal(target, store.get().terminal).then((app) => toast(`Opened ${app === "open" ? "Terminal" : app.replace(/\.exe$/, "")} here`), fail);
   }
 
-  // ---------- recent actions panel ----------
-  interface LogEntry { id: number; text: string; at: number; undo?: () => Promise<void>; undone?: boolean }
+  // ---------- undo (⌘Z / Ctrl+Z) ----------
+  interface LogEntry { id: number; text: string; undo?: () => Promise<void>; undone?: boolean }
   const activity: LogEntry[] = [];
   let logId = 0;
+  const MAX_UNDO = 20;
 
-  /** Remember an action for the Recent actions list; `undo` makes it undoable (session only). */
+  /** Remember an action; `undo` makes it undoable with ⌘Z / Ctrl+Z (this session only). */
   function record(text: string, undo?: () => Promise<void>) {
-    activity.unshift({ id: ++logId, text, at: Date.now(), undo });
-    activity.length = Math.min(activity.length, store.get().recentActions);
-    renderActivity();
+    activity.unshift({ id: ++logId, text, undo });
+    activity.length = Math.min(activity.length, MAX_UNDO);
   }
 
   async function undoEntry(id: number) {
@@ -905,14 +905,79 @@ export function startApp(frame: Frame, os: Os, toast: Toast, store: SettingsStor
       fail(err);
     }
     await reload();
-    renderActivity();
   }
   const undoLatest = () => { const e = activity.find((x) => x.undo && !x.undone); if (e) void undoEntry(e.id); };
 
-  const ago = (t: number) => {
-    const s = Math.round((Date.now() - t) / 1000);
-    return s < 45 ? "just now" : s < 3600 ? `${Math.round(s / 60)}m` : `${Math.round(s / 3600)}h`;
-  };
+  // ---------- folder notes (user request 2026-12-15; SQLite on the Rust side) ----------
+  const NOTE_MAX = 300;
+  const noteBox = $<HTMLTextAreaElement>("#notes");
+  const noteStat = $("#notesc .nstat");
+  const noteCount = $("#notesc .ncount");
+  const noteWhere = $("#notesc .nwhere");
+  let notePath = "";
+  let noteSaved = "";
+  let noteTimer: ReturnType<typeof setTimeout> | undefined;
+
+  const noteStatus = (t: string) => { noteStat.textContent = t; };
+  function noteCounter() {
+    const n = noteBox.value.length;
+    noteCount.textContent = `${n} / ${NOTE_MAX}`;
+    noteCount.classList.toggle("near", n >= NOTE_MAX - 30);
+  }
+  /** Save the note now if it changed (on pause, blur and before leaving the folder). */
+  async function flushNote() {
+    clearTimeout(noteTimer);
+    noteTimer = undefined;
+    const path = notePath, text = noteBox.value;
+    if (!path || text === noteSaved) return;
+    noteSaved = text;
+    try {
+      await api.noteSet(path, text);
+      if (path === notePath) noteStatus("Saved");
+    } catch (err) {
+      if (path === notePath) { noteSaved = ""; noteStatus("Not saved"); }
+      fail(err);
+    }
+  }
+  /** Show the note for the folder now on screen. */
+  function loadNote() {
+    const path = inTrash() ? "" : S.path;
+    if (path === notePath) return;
+    void flushNote();
+    notePath = path;
+    noteSaved = "";
+    noteBox.value = "";
+    noteStatus("");
+    noteCounter();
+    const where = path ? (path === S.places?.home ? "Home" : baseName(path) || path) : "";
+    noteWhere.textContent = where;
+    noteBox.disabled = true;
+    noteBox.placeholder = path ? "Jot something about this folder…" : "Notes aren’t kept for the Trash.";
+    noteBox.setAttribute("aria-label", path ? `Notes for ${where}` : "Notes");
+    if (!path) return;
+    api.noteGet(path).then(
+      (t) => {
+        if (notePath !== path) return;
+        noteBox.value = noteSaved = t;
+        noteBox.disabled = false;
+        noteCounter();
+      },
+      (err) => {
+        if (notePath !== path) return;
+        noteBox.placeholder = asAppError(err).message;
+      },
+    );
+  }
+  noteBox.addEventListener("input", () => {
+    noteCounter();
+    noteStatus("Saving…");
+    clearTimeout(noteTimer);
+    noteTimer = setTimeout(() => void flushNote(), 600);
+  });
+  noteBox.addEventListener("blur", () => void flushNote());
+  noteBox.addEventListener("keydown", (e) => { if (e.key === "Escape") { e.stopPropagation(); files.focus(); } });
+  addEventListener("beforeunload", () => void flushNote());
+  addEventListener("blur", () => void flushNote()); // switching apps or closing the window
 
   // ---------- full Settings page ----------
   const settings = mountSettingsPage({
@@ -921,8 +986,9 @@ export function startApp(frame: Frame, os: Os, toast: Toast, store: SettingsStor
     places: () => S.places,
     pins: () => pins,
     setPins: (p) => { setTP({ tags, pins: p }); renderSidebar(); },
-    clearActivity: () => { activity.length = 0; renderActivity(); },
+    onNotesCleared: () => { clearTimeout(noteTimer); noteBox.value = noteSaved = ""; noteCounter(); noteStatus(""); },
     onToggle: (open) => {
+      void flushNote();
       closeMenu();
       closeThemePanel();
       frame.toggleInfo(false);
@@ -933,22 +999,6 @@ export function startApp(frame: Frame, os: Os, toast: Toast, store: SettingsStor
   });
   function toggleSettings() { if (settings.isOpen()) settings.close(); else settings.open(); }
 
-  function renderActivity() {
-    const c = root.querySelector<HTMLElement>("#actc");
-    if (!c) return;
-    c.innerHTML = `
-      <h2>Recent actions</h2>
-      ${activity.length
-        ? `<ul class="log">${activity.map((e) => `<li class="${e.undone ? "undone" : ""}"><span class="lt"></span><span class="lw">${ago(e.at)}</span>${e.undo && !e.undone ? `<button type="button" class="linkbtn" data-undo="${e.id}">Undo</button>` : ""}</li>`).join("")}</ul>`
-        : `<p class="mut">Things you do here show up with Undo where possible.</p>`}`;
-    c.querySelectorAll<HTMLElement>(".log .lt").forEach((el, i) => { el.textContent = el.title = activity[i].text; });
-  }
-  root.querySelector("#actc")?.addEventListener("click", (e) => {
-    const t = e.target as HTMLElement;
-    const u = t.closest<HTMLElement>("[data-undo]");
-    if (u) void undoEntry(Number(u.dataset.undo));
-  });
-  setInterval(() => { if (activity.length) renderActivity(); }, 30_000);
 
   // ---------- Trash ----------
   /** macOS: Finder shows the Trash (it's privacy-protected). Windows/Linux: our own Trash view. */
@@ -1187,7 +1237,6 @@ export function startApp(frame: Frame, os: Os, toast: Toast, store: SettingsStor
   applySettings();
   S.sort = store.get().defaultSort;
   S.dir = store.get().sortDescending ? -1 : 1;
-  renderActivity();
   api.places().then(
     async (p) => {
       S.places = p;
