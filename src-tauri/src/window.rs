@@ -10,7 +10,7 @@ pub const MIN_SIZE: (f64, f64) = (640.0, 480.0);
 /// Where the macOS traffic lights sit, in logical px from the window's top-left.
 /// Matches the toolbar's left slot in `src/styles/app.css` (.titlebar .lights).
 #[cfg(target_os = "macos")]
-pub const TRAFFIC_LIGHTS: (f64, f64) = (16.0, 24.0);
+pub const TRAFFIC_LIGHTS: (f64, f64) = (16.0, 32.0); // measured: centres the 14 px buttons on the 60 px toolbar
 
 pub fn create_main(app: &App) -> tauri::Result<()> {
     let builder = WebviewWindowBuilder::new(app, MAIN_LABEL, WebviewUrl::App("index.html".into()))
@@ -33,6 +33,25 @@ pub fn create_main(app: &App) -> tauri::Result<()> {
 
     builder.build()?;
     Ok(())
+}
+
+/// Where macOS actually drew the traffic lights: (top, height) in logical px from the window's
+/// top edge. Used with MOOPS_TIMING to tune TRAFFIC_LIGHTS against the 60 px toolbar.
+#[cfg(target_os = "macos")]
+pub fn traffic_light_metrics(window: &tauri::WebviewWindow) -> Option<(f64, f64)> {
+    use objc2_app_kit::{NSWindow, NSWindowButton};
+    let ptr = window.ns_window().ok()? as *mut NSWindow;
+    // SAFETY: Tauri hands us the live NSWindow; we only read frames on the main thread.
+    let ns_window = unsafe { ptr.as_ref()? };
+    let close = ns_window.standardWindowButton(NSWindowButton::CloseButton)?;
+    let in_window = close.convertRect_toView(close.bounds(), None);
+    let content_h = ns_window
+        .contentLayoutRect()
+        .size
+        .height
+        .max(ns_window.frame().size.height);
+    let top = content_h - (in_window.origin.y + in_window.size.height);
+    Some((top, in_window.size.height))
 }
 
 #[cfg(test)]

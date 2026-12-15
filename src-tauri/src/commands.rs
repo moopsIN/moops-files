@@ -283,6 +283,22 @@ pub fn mark_ready(app: AppHandle) {
             t.elapsed().as_millis()
         );
     }
+    #[cfg(target_os = "macos")]
+    {
+        use tauri::Manager;
+        if let Some(w) = app.get_webview_window(crate::window::MAIN_LABEL) {
+            let w2 = w.clone();
+            let _ = w.run_on_main_thread(move || {
+                if let Some((top, h)) = crate::window::traffic_light_metrics(&w2) {
+                    eprintln!(
+                        "moopsfiles: traffic lights top={top:.1} height={h:.1} centre={:.1} (toolbar centre 30)",
+                        top + h / 2.0
+                    );
+                }
+            });
+            std::thread::sleep(std::time::Duration::from_millis(150));
+        }
+    }
     if mode == "exit" {
         app.exit(0);
     }
