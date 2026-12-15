@@ -554,7 +554,6 @@ export function startApp(frame: Frame, os: Os, toast: Toast, store: SettingsStor
     refresh(false);
     toast(`${mode === "cut" ? "Cut" : "Copied"} ${label(paths)}`);
     moops(mode === "cut" ? "cut" : "copy");
-    renderActivity();
     const st2 = $("#st2");
     st2.classList.remove("bump");
     void st2.offsetWidth; // restart the nudge animation
@@ -648,7 +647,6 @@ export function startApp(frame: Frame, os: Os, toast: Toast, store: SettingsStor
     } else {
       record(`Pasted ${label(out)}`, () => api.trash(out).then(() => {}));
     }
-    renderActivity();
   }
 
   async function copyPaths() {
@@ -832,7 +830,7 @@ export function startApp(frame: Frame, os: Os, toast: Toast, store: SettingsStor
     await api.openTerminal(target).then((app) => toast(`Opened ${app === "open" ? "Terminal" : app.replace(/\.exe$/, "")} here`), fail);
   }
 
-  // ---------- clipboard & recent actions panel ----------
+  // ---------- recent actions panel ----------
   interface LogEntry { id: number; text: string; at: number; undo?: () => Promise<void>; undone?: boolean }
   const activity: LogEntry[] = [];
   let logId = 0;
@@ -869,24 +867,15 @@ export function startApp(frame: Frame, os: Os, toast: Toast, store: SettingsStor
   function renderActivity() {
     const c = root.querySelector<HTMLElement>("#actc");
     if (!c) return;
-    const clipText = clip ? `${clip.paths.length === 1 ? baseName(clip.paths[0]) : `${clip.paths.length} items`}` : "";
     c.innerHTML = `
-      <h2>Clipboard${clip ? `<span class="pill">${clip.mode === "cut" ? "Cut" : "Copied"}</span>` : ""}</h2>
-      ${clip
-        ? `<div class="clipline"><span class="clipname"></span><span class="clipbtns"><button type="button" class="btn sm" data-act-paste style="--b:var(--p4)" ${S.error || inTrash() ? "disabled" : ""}>Paste here</button><button type="button" class="linkbtn" data-act-clear>Clear</button></span></div>`
-        : `<p class="mut">Nothing cut or copied yet.</p>`}
-      <h2 class="h2b">Recent actions</h2>
+      <h2>Recent actions</h2>
       ${activity.length
         ? `<ul class="log">${activity.map((e) => `<li class="${e.undone ? "undone" : ""}"><span class="lt"></span><span class="lw">${ago(e.at)}</span>${e.undo && !e.undone ? `<button type="button" class="linkbtn" data-undo="${e.id}">Undo</button>` : ""}</li>`).join("")}</ul>`
         : `<p class="mut">Things you do here show up with Undo where possible.</p>`}`;
-    const name = c.querySelector(".clipname");
-    if (name) name.textContent = clipText;
     c.querySelectorAll<HTMLElement>(".log .lt").forEach((el, i) => { el.textContent = el.title = activity[i].text; });
   }
   root.querySelector("#actc")?.addEventListener("click", (e) => {
     const t = e.target as HTMLElement;
-    if (t.closest("[data-act-paste]")) void paste();
-    if (t.closest("[data-act-clear]")) { clip = null; refresh(false); renderActivity(); }
     const u = t.closest<HTMLElement>("[data-undo]");
     if (u) void undoEntry(Number(u.dataset.undo));
   });

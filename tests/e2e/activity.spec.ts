@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 
-// The Clipboard & recent actions card sits between Storage and Moops in the info column.
+// The Recent actions card sits between Storage and Moops in the info column.
 const tile = (page: Page, name: string) => page.locator("#files .it").filter({ has: page.locator(".nm", { hasText: new RegExp(`^${name}$`) }) });
 const card = (page: Page) => page.locator("#actc");
 
@@ -13,7 +13,7 @@ async function openFolder(page: Page, name: string) {
 
 test("the card starts empty and Storage hugs its content", async ({ page }) => {
   await openFolder(page, "Desktop");
-  await expect(card(page)).toContainText("Nothing cut or copied yet.");
+  await expect(card(page).locator("h2")).toHaveText("Recent actions");
   await expect(card(page)).toContainText("Things you do here show up");
   const storage = await page.locator("#storec").boundingBox();
   const act = await card(page).boundingBox();
@@ -22,19 +22,14 @@ test("the card starts empty and Storage hugs its content", async ({ page }) => {
   expect(act!.height).toBeGreaterThan(storage!.height);
 });
 
-test("copied items show on the card; Paste here and Clear work", async ({ page }) => {
+test("the card has no clipboard section; copying alone adds nothing", async ({ page }) => {
   await openFolder(page, "Desktop");
   await tile(page, "todo.md").click();
   await page.keyboard.press("ControlOrMeta+c");
-  await expect(card(page).locator(".pill")).toHaveText("Copied");
-  await expect(card(page).locator(".clipname")).toHaveText("todo.md");
-  await page.locator("#places button", { hasText: "Documents" }).click();
-  await expect(page.locator("#crumbs .crumb").last()).toHaveText("Documents");
-  await card(page).getByRole("button", { name: "Paste here" }).click();
-  await expect(tile(page, "todo.md")).toBeVisible();
-  await expect(card(page).locator(".log li").first()).toContainText("todo.md");
-  await card(page).getByRole("button", { name: "Clear" }).click();
-  await expect(card(page)).toContainText("Nothing cut or copied yet.");
+  await expect(page.locator(".toast")).toContainText("Copied");
+  await expect(card(page)).not.toContainText("Clipboard");
+  await expect(card(page).getByRole("button", { name: "Paste here" })).toHaveCount(0);
+  await expect(card(page).locator(".log li")).toHaveCount(0);
 });
 
 test("Undo on a paste removes the copies", async ({ page }) => {
