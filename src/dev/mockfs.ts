@@ -240,7 +240,7 @@ function deleteForever(targets: string[]): void {
 declare global {
   interface Window {
     __mockfs?: {
-      addExternal: (dir: string, name: string) => Promise<void>;
+      addExternal: (dir: string, name: string, kind?: Kind, size?: number, age?: number) => Promise<void>;
       log: typeof log;
       menu: (id: string) => Promise<void>;
       setSystemClipboard: (paths: string[]) => void;
@@ -466,8 +466,8 @@ export function installMockFs(): void {
   }, { shouldMockEvents: true });
   window.__mockfs = {
     log,
-    addExternal: async (dir, name) => {
-      dirNode(dir).children![name] = { kind: "doc", size: 1024, age: 0 };
+    addExternal: async (dir, name, kind = "doc", size = 1024, age = 0) => {
+      dirNode(dir).children![name] = kind === "dir" ? { kind, size: 0, age, children: {} } : { kind, size, age };
       await emit("dir-changed", dir);
     },
     menu: (id) => emit("menu", id),
