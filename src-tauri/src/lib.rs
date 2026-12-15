@@ -2,9 +2,11 @@ mod archive;
 mod bin_ops;
 mod clip;
 mod commands;
+mod dragout;
 mod eject;
 mod error;
 mod fs_ops;
+mod keys;
 mod menu;
 mod notes;
 mod openwith;
@@ -80,6 +82,9 @@ pub fn run() {
             commands::notes_clear,
             commands::eject_drive,
             commands::thumbnail,
+            commands::new_window,
+            commands::modifier_keys,
+            commands::start_drag,
             commands::open_with_mode,
             commands::apps_for,
             commands::open_with,
@@ -88,6 +93,12 @@ pub fn run() {
         ])
         .manage(commands::Ops::default())
         .manage(watcher::FolderWatcher::default())
+        .on_window_event(|w, e| {
+            if let tauri::WindowEvent::Destroyed = e {
+                use tauri::Manager;
+                w.state::<watcher::FolderWatcher>().forget(w.label());
+            }
+        })
         .setup(|app| {
             use tauri::Manager;
             // Folder notes live in a small SQLite file in the app data folder.

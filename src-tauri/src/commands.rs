@@ -128,9 +128,14 @@ pub fn reveal(path: String) -> AppResult<()> {
 }
 
 #[tauri::command]
-pub fn watch_dir(app: AppHandle, watcher: State<'_, FolderWatcher>, path: String) -> AppResult<()> {
+pub fn watch_dir(
+    app: AppHandle,
+    window: tauri::Window,
+    watcher: State<'_, FolderWatcher>,
+    path: String,
+) -> AppResult<()> {
     watcher
-        .watch(&app, &PathBuf::from(path))
+        .watch(&app, window.label(), &PathBuf::from(path))
         .map_err(|e| AppError::new(ErrorKind::Io, e.to_string()))
 }
 
@@ -314,9 +319,49 @@ pub async fn get_settings(app: AppHandle) -> AppResult<LoadedSettings> {
 }
 
 #[tauri::command]
-pub async fn save_settings(app: AppHandle, settings: Settings) -> AppResult<Settings> {
+pub async fn save_settings(
+    app: AppHandle,
+    window: tauri::Window,
+    settings: Settings,
+) -> AppResult<Settings> {
     let dir = config_dir(&app)?;
-    blocking(move || settings::save(&dir, settings)).await
+    let saved = blocking(move || settings::save(&dir, settings)).await?;
+    // Other windows pick up the change (tabs stay per window).
+    for (label, _) in app.webview_windows() {
+        if label != window.label() {
+            let _ = app.emit_to(
+                tauri::EventTarget::labeled(label.as_str()),
+                "settings-changed",
+                &saved,
+            );
+        }
+    }
+    Ok(saved)
+}
+
+/// ⌘N / Ctrl+N: another window, optionally at `path`.
+#[tauri::command]
+pub fn new_window(app: AppHandle, path: Option<String>) -> AppResult<()> {
+    crate::window::new_window(&app, path)
+        .map_err(|e| AppError::new(ErrorKind::Io, format!("Couldn’t open a window: {e}")))
+}
+
+/// Start an OS drag of `paths` from this window (call while the mouse button is held).
+#[tauri::command]
+pub fn start_drag(window: tauri::WebviewWindow, paths: Vec<String>) -> AppResult<()> {
+    let icon = include_bytes!("../icons/64x64.png").to_vec();
+    let w = window.clone();
+    window
+        .run_on_main_thread(move || {
+            crate::dragout::start(&w, paths.into_iter().map(PathBuf::from).collect(), icon);
+        })
+        .map_err(|e| AppError::new(ErrorKind::Io, e.to_string()))
+}
+
+/// Modifier keys held right now (for drops: ⌥/Ctrl copy, ⌘/Shift move). Linux: unknown (all false).
+#[tauri::command]
+pub fn modifier_keys() -> crate::keys::Modifiers {
+    crate::keys::now()
 }
 
 /// Settings → Advanced: the settings file's path.
