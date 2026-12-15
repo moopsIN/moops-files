@@ -72,7 +72,20 @@ export const api = {
   pickExportPath: (name: string) =>
     saveDialog({ title: "Export theme", defaultPath: `${name}.moopstheme.json`, filters: [{ name: "MoopsFiles theme", extensions: ["json"] }] }),
   markReady: () => invoke<void>("mark_ready"),
-  openTerminal: (path: string) => invoke<string>("open_terminal", { path }),
+  /** Opens a terminal in `path`; `preferred` is a terminal id from Settings (or "auto"). Returns its name. */
+  openTerminal: (path: string, preferred = "auto") => invoke<string>("open_terminal", { path, preferred }),
+  terminalChoices: () => invoke<TerminalChoice[]>("terminal_choices"),
+  settingsFile: () => invoke<string>("settings_file"),
+  exportSettings: (settings: Settings, path: string) => invoke<void>("export_settings", { settings, path }),
+  importSettings: (path: string) => invoke<Settings>("import_settings", { path }),
+  pickSettingsFile: async () => {
+    const p = await openDialog({ title: "Import settings", multiple: false, directory: false, filters: [{ name: "MoopsFiles settings", extensions: ["json"] }] });
+    return typeof p === "string" ? p : null;
+  },
+  pickSettingsExport: () =>
+    saveDialog({ title: "Export settings", defaultPath: "MoopsFiles settings.json", filters: [{ name: "MoopsFiles settings", extensions: ["json"] }] }),
+  autostartGet: () => invoke<boolean>("autostart_get"),
+  autostartSet: (on: boolean) => invoke<boolean>("autostart_set", { on }),
   openWithMode: () => invoke<"list" | "picker">("open_with_mode"),
   compress: (id: number, targets: string[], dest: string, format: "zip" | "targz") => invoke<string>("compress", { id, targets, dest, format }),
   extract: (id: number, path: string) => invoke<string>("extract", { id, path }),
@@ -164,6 +177,8 @@ export interface Settings {
   tags: Record<string, string>;
   pins: string[];
 }
+
+export interface TerminalChoice { id: string; label: string }
 
 export interface TrashEntry {
   id: string;

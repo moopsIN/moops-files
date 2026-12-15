@@ -876,7 +876,7 @@ export function startApp(frame: Frame, os: Os, toast: Toast, store: SettingsStor
   async function openTerminal() {
     if (inTrash()) return;
     const target = selected()[0] ?? S.path;
-    await api.openTerminal(target).then((app) => toast(`Opened ${app === "open" ? "Terminal" : app.replace(/\.exe$/, "")} here`), fail);
+    await api.openTerminal(target, store.get().terminal).then((app) => toast(`Opened ${app === "open" ? "Terminal" : app.replace(/\.exe$/, "")} here`), fail);
   }
 
   // ---------- recent actions panel ----------

@@ -150,6 +150,7 @@ const MOCK_DEFAULTS: Settings = {
 // Like the Rust side, older or partial settings get defaults for anything missing.
 let mockSettings: Settings = { ...MOCK_DEFAULTS, ...JSON.parse(localStorage.getItem("mock:settings") ?? "{}") };
 const userThemes = new Map<string, Theme>();
+let autostart = false;
 const importable: Record<string, Theme> = {
   "/Users/sample/Downloads/night.moopstheme.json": {
     name: "Night Market", ground: "#ffd6a5", pastels: ["#ffadad", "#a0c4ff", "#caffbf", "#fdffb6", "#bdb2ff"],
@@ -380,9 +381,34 @@ export function installMockFs(): void {
       case "open_with":
         log.openWith.push([a.path, a.app]);
         return null;
-      case "open_terminal":
+      case "open_terminal": {
         log.terminal.push(a.path);
-        return new URLSearchParams(location.search).get("os") === "windows" ? "wt.exe" : "open";
+        const win = new URLSearchParams(location.search).get("os") === "windows";
+        const pref = (args as { preferred?: string }).preferred;
+        const names: Record<string, string> = { iterm: "iTerm", warp: "Warp", cmd: "Command Prompt", pwsh: "PowerShell 7" };
+        return (pref && names[pref]) || (win ? "Windows Terminal" : "Terminal");
+      }
+      case "terminal_choices":
+        return new URLSearchParams(location.search).get("os") === "windows"
+          ? [{ id: "wt", label: "Windows Terminal" }, { id: "pwsh", label: "PowerShell 7" }, { id: "cmd", label: "Command Prompt" }]
+          : [{ id: "terminal", label: "Terminal" }, { id: "iterm", label: "iTerm" }, { id: "warp", label: "Warp" }];
+      case "settings_file":
+        return "/Users/sample/Library/Application Support/app.moopsfiles/settings.json";
+      case "export_settings":
+        log.exported.push(a.path);
+        return null;
+      case "import_settings": {
+        const text = localStorage.getItem(`mock:file:${a.path}`);
+        const parsed = text ? JSON.parse(text) : null;
+        if (!parsed || typeof parsed.version !== "number") throw err("invalidName", "Not a MoopsFiles settings file");
+        mockSettings = { ...MOCK_DEFAULTS, ...parsed };
+        return mockSettings;
+      }
+      case "autostart_get":
+        return autostart;
+      case "autostart_set":
+        autostart = (args as { on: boolean }).on;
+        return autostart;
       case "mark_ready":
       case "watch_dir":
       case "cancel_op":
