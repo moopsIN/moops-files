@@ -1,0 +1,160 @@
+/* Moops, the mascot (src/ui/mascot.ts). Subtle on purpose: small moves, short reactions.
+   Colour comes from --moops (Theme → Colours); darker and lighter parts are mixed from it. */
+
+/* ---------- card: bottom of the right column, only when there's room ---------- */
+.moops { display: none; align-items: center; justify-content: center; padding: 8px 10px 4px; }
+/* beat the generic "last card fills the column" rule: Moops hugs its drawing, Storage takes the space */
+.info > .card.moops:last-child { flex: none; }
+@media (min-width: 1200px) and (min-height: 720px) {
+  .moops:not([hidden]) { display: flex; }
+}
+.info #storec { flex: 1; }
+:root.no-moops .moops { display: none !important; }
+.mo-btn { border: 0; background: none; padding: 0; width: 128px; height: 132px; cursor: pointer; border-radius: 50%; }
+.mo-btn:focus-visible { outline: 3px solid var(--acc); outline-offset: 2px; }
+.mo { width: 100%; height: 100%; overflow: visible; --mo: var(--moops, #5f7d3a); }
+
+/* ---------- colours ---------- */
+.mo-skin { fill: var(--mo); }
+.mo-belly { fill: var(--mo); fill: color-mix(in oklab, var(--mo), #fff 16%); }
+.mo-dark { fill: #2f3d1d; fill: color-mix(in oklab, var(--mo), #000 42%); }
+.mo-limb, .mo-stem { fill: none; stroke: #2f3d1d; stroke: color-mix(in oklab, var(--mo), #000 42%); stroke-linecap: round; }
+.mo-limb { stroke-width: 4; }
+.mo-stem { stroke-width: 3; }
+.mo-leaf { fill: #9fcf6c; }
+.mo-gloss { fill: #fff; opacity: 0.26; }
+.mo-cheek { fill: #f0a1aa; opacity: 0.8; }
+.mo-eye circle { fill: #151515; }
+.mo-eye .mo-shine { fill: #fff; }
+.mo-mouth, .mo-sleep-eyes { fill: none; stroke: #151515; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.mo-mouth-o { fill: #151515; stroke: none; }
+.mo-shadow { fill: #000; opacity: 0.12; }
+.mo-sweat { fill: #9fd3ff; stroke: #151515; stroke-width: 0.8; }
+.mo-sparkles path { fill: #ffd166; stroke: #151515; stroke-width: 0.8; }
+.mo-zzz text { fill: var(--mute); font: 800 11px var(--font); }
+
+/* hidden parts that reactions reveal */
+.mo-mouth-o, .mo-mouth-sad, .mo-sleep-eyes, .mo-sweat, .mo-sparkles, .mo-zzz { opacity: 0; }
+
+/* ---------- pivots (in drawing coordinates) ---------- */
+.mo-all, .mo-body, .mo-sprout, .mo-arm, .mo-eyes, .mo-eye, .mo-face, .mo-shadow, .mo-sparkles, .mo-sweat, .mo-zzz { transform-box: view-box; }
+.mo-all, .mo-body { transform-origin: 60px 110px; }
+.mo-sprout { transform-origin: 60px 25px; }
+.mo-arm-l { transform-origin: 24px 76px; }
+.mo-arm-r { transform-origin: 96px 76px; }
+.mo-eyes, .mo-face { transform-origin: 60px 66px; }
+.mo-shadow { transform-origin: 60px 116px; }
+
+/* ---------- idle ---------- */
+.mo-body { animation: mo-breathe 3.6s ease-in-out infinite; }
+.mo-sprout { animation: mo-sway 4.4s ease-in-out infinite; }
+.mo-shadow { animation: mo-shadow 3.6s ease-in-out infinite; }
+.mo-eyes { transition: transform 0.08s ease-in; }
+.mo.blink .mo-eyes { transform: scaleY(0.12); }
+@keyframes mo-breathe { 50% { transform: scale(1.012, 0.986); } }
+@keyframes mo-sway { 0%, 100% { transform: rotate(-4deg); } 50% { transform: rotate(5deg); } }
+@keyframes mo-shadow { 50% { transform: scaleX(1.03); opacity: 0.1; } }
+
+/* dozing: eyes close, slow breathing, a soft zz */
+.mo.dozing .mo-eyes { opacity: 0; }
+.mo.dozing .mo-sleep-eyes { opacity: 1; }
+.mo.dozing .mo-mouth-w { opacity: 0.6; }
+.mo.dozing .mo-body { animation-duration: 6s; }
+.mo.dozing .mo-zzz { animation: mo-zzz 3s ease-in-out infinite; }
+@keyframes mo-zzz { 0% { opacity: 0; transform: translate(0, 4px); } 40% { opacity: 0.9; } 100% { opacity: 0; transform: translate(4px, -6px); } }
+
+/* ---------- reactions (one at a time; set by the queue as data-act) ---------- */
+/* hover: looks up with a tiny wave */
+.mo[data-act="hover"] .mo-face { animation: mo-lookup 0.7s ease-out; }
+.mo[data-act="hover"] .mo-arm-r { animation: mo-wave1 0.7s ease-in-out; }
+@keyframes mo-lookup { 40%, 70% { transform: translateY(-2px); } }
+@keyframes mo-wave1 { 30%, 60% { transform: rotate(-28deg); } 45% { transform: rotate(-14deg); } }
+
+/* click: happy squish and bounce, cheeks glow */
+.mo[data-act="click"] .mo-all { animation: mo-squish 0.65s cubic-bezier(0.3, 1.6, 0.5, 1); }
+.mo[data-act="click"] .mo-cheek { animation: mo-blush 0.65s ease-out; }
+@keyframes mo-squish { 20% { transform: scale(1.08, 0.9); } 55% { transform: translateY(-6px) scale(0.96, 1.05); } }
+@keyframes mo-blush { 40% { opacity: 1; } }
+
+/* copy: sparkle-eyed double nod */
+.mo[data-act="copy"] .mo-all { animation: mo-nod 0.75s ease-in-out; }
+.mo[data-act="copy"] .mo-sparkles { animation: mo-sparkle 0.75s ease-out; }
+@keyframes mo-nod { 20%, 60% { transform: translateY(-3px); } 40%, 80% { transform: translateY(0); } }
+@keyframes mo-sparkle { 20% { opacity: 1; } 80% { opacity: 1; } 100% { opacity: 0; } }
+
+/* cut: a quick sideways lean */
+.mo[data-act="cut"] .mo-all { animation: mo-lean 0.65s ease-in-out; }
+@keyframes mo-lean { 35%, 60% { transform: rotate(-7deg); } }
+
+/* paste: plop */
+.mo[data-act="paste"] .mo-all { animation: mo-plop 0.65s cubic-bezier(0.3, 1.5, 0.5, 1); }
+@keyframes mo-plop { 30% { transform: translateY(-8px); } 60% { transform: scale(1.06, 0.92); } }
+
+/* create: hop, sprout pops */
+.mo[data-act="create"] .mo-all { animation: mo-hop 0.8s cubic-bezier(0.3, 1.5, 0.5, 1); }
+.mo[data-act="create"] .mo-sprout { animation: mo-sprout-pop 0.8s cubic-bezier(0.3, 1.6, 0.5, 1); }
+@keyframes mo-hop { 35% { transform: translateY(-7px); } 65% { transform: scale(1.04, 0.95); } }
+@keyframes mo-sprout-pop { 40% { transform: scale(1.3) rotate(-6deg); } }
+
+/* rename: thinking tilt, eyes glance aside */
+.mo[data-act="rename"] .mo-body { animation: mo-tilt 0.9s ease-in-out; }
+.mo[data-act="rename"] .mo-eyes { animation: mo-glance 0.9s ease-in-out; }
+@keyframes mo-tilt { 30%, 70% { transform: rotate(7deg); } }
+@keyframes mo-glance { 30%, 70% { transform: translateX(2.5px) translateY(-1px); } }
+
+/* trash: a little goodbye wave */
+.mo[data-act="trash"] .mo-arm-r { animation: mo-bye 0.9s ease-in-out; }
+.mo[data-act="trash"] .mo-mouth-w { animation: mo-hide 0.9s; }
+.mo[data-act="trash"] .mo-mouth-sad { animation: mo-show 0.9s; }
+@keyframes mo-bye { 15%, 45%, 75% { transform: rotate(-34deg); } 30%, 60% { transform: rotate(-16deg); } }
+@keyframes mo-hide { 10%, 85% { opacity: 0; } }
+@keyframes mo-show { 10%, 85% { opacity: 1; } }
+
+/* undo: sprout spins backwards */
+.mo[data-act="undo"] .mo-sprout { animation: mo-rewind 0.8s ease-in-out; }
+@keyframes mo-rewind { to { transform: rotate(-360deg); } }
+
+/* delete forever / empty trash: surprised */
+.mo[data-act="purge"] .mo-mouth-w { animation: mo-hide 0.75s; }
+.mo[data-act="purge"] .mo-mouth-o { animation: mo-show 0.75s; }
+.mo[data-act="purge"] .mo-eyes { animation: mo-wide 0.75s ease-out; }
+.mo[data-act="purge"] .mo-all { animation: mo-jolt 0.75s ease-out; }
+@keyframes mo-wide { 20%, 70% { transform: scale(1.14); } }
+@keyframes mo-jolt { 15% { transform: translateY(-4px); } 30% { transform: translateY(0); } }
+
+/* compress: squash; extract: stretch */
+.mo[data-act="compress"] .mo-all { animation: mo-squash 0.65s ease-in-out; }
+.mo[data-act="extract"] .mo-all { animation: mo-stretch 0.7s cubic-bezier(0.3, 1.5, 0.5, 1); }
+@keyframes mo-squash { 35%, 60% { transform: scale(1.1, 0.84); } }
+@keyframes mo-stretch { 35% { transform: scale(0.94, 1.1); } 65% { transform: scale(1.02, 0.98); } }
+
+/* open a folder: a quick peek */
+.mo[data-act="open"] .mo-all { animation: mo-peek 0.5s ease-out; }
+.mo[data-act="open"] .mo-eyes { animation: mo-wide 0.5s ease-out; }
+@keyframes mo-peek { 45% { transform: translateY(-3px); } }
+
+/* a long job finished: cheer */
+.mo[data-act="cheer"] .mo-all { animation: mo-hop 0.9s cubic-bezier(0.3, 1.5, 0.5, 1); }
+.mo[data-act="cheer"] .mo-arm-l { animation: mo-arm-up-l 0.9s ease-in-out; }
+.mo[data-act="cheer"] .mo-arm-r { animation: mo-arm-up-r 0.9s ease-in-out; }
+.mo[data-act="cheer"] .mo-sparkles { animation: mo-sparkle 0.9s ease-out; }
+@keyframes mo-arm-up-l { 25%, 75% { transform: rotate(48deg); } }
+@keyframes mo-arm-up-r { 25%, 75% { transform: rotate(-48deg); } }
+
+/* error: worried wobble with a sweat drop */
+.mo[data-act="error"] .mo-all { animation: mo-wobble 0.9s ease-in-out; }
+.mo[data-act="error"] .mo-sweat { animation: mo-drip 0.9s ease-in; }
+.mo[data-act="error"] .mo-mouth-w { animation: mo-hide 0.9s; }
+.mo[data-act="error"] .mo-mouth-sad { animation: mo-show 0.9s; }
+@keyframes mo-wobble { 15%, 45%, 75% { transform: rotate(-4deg); } 30%, 60%, 90% { transform: rotate(4deg); } }
+@keyframes mo-drip { 10% { opacity: 1; transform: translateY(0); } 90% { opacity: 1; transform: translateY(5px); } 100% { opacity: 0; } }
+
+/* theme changed: a pleased little spin of the sprout and sparkles */
+.mo[data-act="theme"] .mo-sprout { animation: mo-rewind 0.9s ease-in-out reverse; }
+.mo[data-act="theme"] .mo-sparkles { animation: mo-sparkle 0.9s ease-out; }
+.mo[data-act="theme"] .mo-cheek { animation: mo-blush 0.9s ease-out; }
+
+/* waking up: a stretch */
+.mo[data-act="wake"] .mo-all { animation: mo-stretch 0.7s ease-in-out; }
+.mo[data-act="wake"] .mo-arm-l { animation: mo-arm-up-l 0.7s ease-in-out; }
+.mo[data-act="wake"] .mo-arm-r { animation: mo-arm-up-r 0.7s ease-in-out; }
