@@ -127,6 +127,37 @@ pub struct Settings {
     pub sidebar_collapsed: bool,
     /// Sidebar groups the user closed: "places" | "pins" | "drives".
     pub closed_groups: Vec<String>,
+    // ---- full Settings page (2026-12-15) ----
+    /// "name" | "date" | "size" | "kind"
+    pub default_sort: String,
+    pub sort_descending: bool,
+    pub folders_first: bool,
+    /// "double" | "single": how a click opens items.
+    pub open_on: String,
+    /// "short" | "long" | "relative" | "iso"
+    pub date_format: String,
+    /// "binary" (1 KB = 1024 B) | "decimal" (1 KB = 1000 B)
+    pub size_units: String,
+    pub show_extensions: bool,
+    /// How many entries Recent actions keeps (3–20).
+    pub recent_actions: u32,
+    pub watch_folders: bool,
+    /// Sidebar places the user hid (place ids, or "trash").
+    pub hidden_places: Vec<String>,
+    /// Sidebar places in the user's order (place ids, or "trash"); missing ones follow.
+    pub place_order: Vec<String>,
+    pub show_drives: bool,
+    /// "system" | "reduce"
+    pub motion: String,
+    /// "comfortable" | "compact"
+    pub density: String,
+    /// Right-click menu layouts: item keys in order, "-" for a divider. Empty = default.
+    pub menu_file: Vec<String>,
+    pub menu_folder: Vec<String>,
+    /// Hidden menu items as "file:key" or "folder:key".
+    pub menu_hidden: Vec<String>,
+    /// Preferred terminal app, or "auto".
+    pub terminal: String,
     pub tags: BTreeMap<String, String>,
     pub pins: Vec<String>,
 }
@@ -147,10 +178,41 @@ impl Default for Settings {
             show_mascot: true,
             sidebar_collapsed: false,
             closed_groups: Vec::new(),
+            default_sort: "name".into(),
+            sort_descending: false,
+            folders_first: true,
+            open_on: "double".into(),
+            date_format: "short".into(),
+            size_units: "binary".into(),
+            show_extensions: true,
+            recent_actions: 6,
+            watch_folders: true,
+            hidden_places: Vec::new(),
+            place_order: Vec::new(),
+            show_drives: true,
+            motion: "system".into(),
+            density: "comfortable".into(),
+            menu_file: Vec::new(),
+            menu_folder: Vec::new(),
+            menu_hidden: Vec::new(),
+            terminal: "auto".into(),
             tags: BTreeMap::new(),
             pins: Vec::new(),
         }
     }
+}
+
+/// Keep short, plain keys only (at most 64 of them); drop repeats unless `dividers` allows "-" again.
+fn tidy_keys(list: &mut Vec<String>, dividers: bool) {
+    let mut seen = std::collections::HashSet::new();
+    list.retain(|k| {
+        let plain = !k.is_empty()
+            && k.len() <= 64
+            && k.chars()
+                .all(|c| c.is_ascii_alphanumeric() || "-_:.".contains(c));
+        plain && ((dividers && k == "-") || seen.insert(k.clone()))
+    });
+    list.truncate(64);
 }
 
 impl Settings {
@@ -181,6 +243,36 @@ impl Settings {
         self.closed_groups
             .retain(|g| ["places", "pins", "drives"].contains(&g.as_str()));
         self.closed_groups.dedup();
+        pick(
+            &mut self.default_sort,
+            &["name", "date", "size", "kind"],
+            &d.default_sort,
+        );
+        pick(&mut self.open_on, &["double", "single"], &d.open_on);
+        pick(
+            &mut self.date_format,
+            &["short", "long", "relative", "iso"],
+            &d.date_format,
+        );
+        pick(&mut self.size_units, &["binary", "decimal"], &d.size_units);
+        pick(&mut self.motion, &["system", "reduce"], &d.motion);
+        pick(&mut self.density, &["comfortable", "compact"], &d.density);
+        self.recent_actions = self.recent_actions.clamp(3, 20);
+        for list in [
+            &mut self.hidden_places,
+            &mut self.place_order,
+            &mut self.menu_hidden,
+        ] {
+            tidy_keys(list, false);
+        }
+        tidy_keys(&mut self.menu_file, true);
+        tidy_keys(&mut self.menu_folder, true);
+        if self.terminal.is_empty()
+            || self.terminal.len() > 64
+            || self.terminal.chars().any(|c| c.is_control())
+        {
+            self.terminal = d.terminal.clone();
+        }
         self.theme = self.theme.repaired();
         self.version = 1;
         self
@@ -313,6 +405,30 @@ mod tests {
         assert!(s.show_mascot);
         assert_eq!(s.theme.mascot, "#5f7d3a");
         assert_eq!(s.theme.accent, "#123456");
+    }
+
+    #[test]
+    fn settings_page_values_are_repaired() {
+        let d = tempdir().unwrap();
+        fs::write(
+            d.path().join("settings.json"),
+            r#"{"defaultSort":"colour","openOn":"single","dateFormat":"iso","sizeUnits":"x",
+                "recentActions":99,"motion":"reduce","density":"tiny","terminal":"",
+                "menuFile":["open","-","-","open","bad key!"],"hiddenPlaces":["music","music"]}"#,
+        )
+        .unwrap();
+        let (s, _) = load(d.path());
+        assert_eq!(s.default_sort, "name");
+        assert_eq!(s.open_on, "single");
+        assert_eq!(s.date_format, "iso");
+        assert_eq!(s.size_units, "binary");
+        assert_eq!(s.recent_actions, 20);
+        assert_eq!(s.motion, "reduce");
+        assert_eq!(s.density, "comfortable");
+        assert_eq!(s.terminal, "auto");
+        assert_eq!(s.menu_file, ["open", "-", "-"]);
+        assert_eq!(s.hidden_places, ["music"]);
+        assert!(s.folders_first && s.show_extensions && s.watch_folders && s.show_drives);
     }
 
     #[test]

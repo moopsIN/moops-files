@@ -4,7 +4,11 @@ import { DEFAULT_THEME } from "./theme";
 
 export const DEFAULT_SETTINGS: Settings = {
   version: 1, appearance: "auto", theme: DEFAULT_THEME, defaultView: "grid", defaultSize: 88,
-  startFolder: "home", customFolder: null, lastFolder: null, showHidden: false, confirmTrash: false, showMascot: true, sidebarCollapsed: false, closedGroups: [], tags: {}, pins: [],
+  startFolder: "home", customFolder: null, lastFolder: null, showHidden: false, confirmTrash: false, showMascot: true, sidebarCollapsed: false, closedGroups: [],
+  defaultSort: "name", sortDescending: false, foldersFirst: true, openOn: "double", dateFormat: "short", sizeUnits: "binary",
+  showExtensions: true, recentActions: 6, watchFolders: true, hiddenPlaces: [], placeOrder: [], showDrives: true,
+  motion: "system", density: "comfortable", menuFile: [], menuFolder: [], menuHidden: [], terminal: "auto",
+  tags: {}, pins: [],
 };
 
 export interface SettingsStore {

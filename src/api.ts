@@ -143,6 +143,24 @@ export interface Settings {
   showMascot: boolean;
   sidebarCollapsed: boolean;
   closedGroups: ("places" | "pins" | "drives")[];
+  defaultSort: "name" | "date" | "size" | "kind";
+  sortDescending: boolean;
+  foldersFirst: boolean;
+  openOn: "double" | "single";
+  dateFormat: "short" | "long" | "relative" | "iso";
+  sizeUnits: "binary" | "decimal";
+  showExtensions: boolean;
+  recentActions: number;
+  watchFolders: boolean;
+  hiddenPlaces: string[];
+  placeOrder: string[];
+  showDrives: boolean;
+  motion: "system" | "reduce";
+  density: "comfortable" | "compact";
+  menuFile: string[];
+  menuFolder: string[];
+  menuHidden: string[];
+  terminal: string;
   tags: Record<string, string>;
   pins: string[];
 }
