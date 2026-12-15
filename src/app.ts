@@ -69,15 +69,21 @@ export function startApp(frame: Frame, os: Os, toast: Toast, store: SettingsStor
     const token = ++navToken;
     let entries: Entry[] = [];
     let error: AppError | null = null;
+    // Slow folders (network, USB, huge): show that something is happening after a beat.
+    const slow = setTimeout(() => showLoading(path), 250);
     try {
       entries = await api.listDir(path);
     } catch (e) {
       error = asAppError(e);
       if (error.kind === "notFound" || error.kind === "notADirectory" || error.kind === "invalidPath") {
+        clearTimeout(slow);
+        if (token === navToken) hideLoading();
         if (how !== "none") toast(friendlyError(error));
         return false;
       }
     }
+    clearTimeout(slow);
+    if (token === navToken) hideLoading();
     if (token !== navToken) return true; // a newer navigation won
     if (S.path && S.path !== path) {
       if (how === "push") { S.back.push(S.path); S.fwd = []; }
@@ -109,7 +115,9 @@ export function startApp(frame: Frame, os: Os, toast: Toast, store: SettingsStor
       S.entries = await api.listDir(S.path);
       S.error = null;
     } catch (e) {
-      S.error = asAppError(e);
+      const err = asAppError(e);
+      if (err.kind === "notFound") return void goToNearestExisting(S.path);
+      S.error = err;
       S.entries = [];
     }
     if (select?.length) {
@@ -118,6 +126,31 @@ export function startApp(frame: Frame, os: Os, toast: Toast, store: SettingsStor
     }
     refresh(false);
   }
+
+  /** The open folder was moved or deleted elsewhere: climb to the closest folder that still exists. */
+  async function goToNearestExisting(gone: string) {
+    const name = crumbs(gone, S.places?.home ?? "", S.os).at(-1)?.label ?? gone;
+    for (let p = parentPath(gone, S.os); p; p = parentPath(p, S.os)) {
+      if (await navigate(p, "none")) {
+        toast(`“${name}” was moved or deleted, so MoopsFiles went up a level`);
+        return;
+      }
+    }
+    if (S.places) await navigate(S.places.home, "none");
+  }
+
+  function showLoading(path: string) {
+    const name = crumbs(path, S.places?.home ?? "", S.os).at(-1)?.label ?? path;
+    let el = root.querySelector<HTMLElement>(".loading");
+    if (!el) {
+      el = document.createElement("div");
+      el.className = "loading";
+      el.setAttribute("role", "status");
+      files.parentElement!.append(el);
+    }
+    el.textContent = `Opening ${name}…`;
+  }
+  const hideLoading = () => root.querySelector(".loading")?.remove();
 
   const goBack = () => { const p = S.back.pop(); if (p) void navigate(p, "back"); };
   const goFwd = () => { const p = S.fwd.pop(); if (p) void navigate(p, "fwd"); };
@@ -184,6 +217,7 @@ export function startApp(frame: Frame, os: Os, toast: Toast, store: SettingsStor
 
     if (S.error) {
       files.innerHTML = emptyHtml("Can’t open this folder", friendlyError(S.error));
+      files.querySelector(".empty")!.insertAdjacentHTML("beforeend", `<button class="btn" data-go="${esc(S.places?.home ?? "/")}">Go to Home</button>`);
     } else if (!list.length) {
       files.innerHTML = S.q
         ? emptyHtml(`Nothing matches “${esc(S.q)}”`, "Try another word.")

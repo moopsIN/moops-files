@@ -118,3 +118,25 @@ test("a 5,000-file folder renders completely", async ({ page }) => {
   await expect(page.locator("#files .it")).toHaveCount(5000, { timeout: 15000 });
   await expect(page.locator("#st")).toContainText("5000 items");
 });
+
+test("slow folders show an Opening… status until they load", async ({ page }) => {
+  await page.evaluate(() => window.__mockfs!.slow("/Users/sample/Pictures"));
+  await page.locator("#places button", { hasText: "Pictures" }).click();
+  await expect(page.locator(".loading")).toHaveText("Opening Pictures…");
+  await expect(tile(page, "Holidays")).toBeVisible();
+  await expect(page.locator(".loading")).toHaveCount(0);
+});
+
+test("if the open folder is deleted elsewhere, MoopsFiles goes up a level", async ({ page }) => {
+  await tile(page, "Documents").dblclick();
+  await tile(page, "Receipts").dblclick();
+  await page.evaluate(() => window.__mockfs!.removeExternal("/Users/sample/Documents/Receipts"));
+  await expect(page.locator("#crumbs .crumb").last()).toHaveText("Documents");
+  await expect(page.locator(".toast")).toContainText("“Receipts” was moved or deleted");
+});
+
+test("an unreadable folder offers a way home", async ({ page }) => {
+  await tile(page, "Private").dblclick();
+  await page.locator(".empty").getByRole("button", { name: "Go to Home" }).click();
+  expect(await crumbs(page)).toEqual(["Home"]);
+});

@@ -129,6 +129,7 @@ const importable: Record<string, Theme> = {
   },
 };
 const nextDialog: (string | null)[] = [];
+const slowPaths = new Set<string>();
 let sysClipboard: string[] = [];
 
 function create(parent: string, name: string, kind: Kind): string {
@@ -208,6 +209,8 @@ declare global {
       menu: (id: string) => Promise<void>;
       setSystemClipboard: (paths: string[]) => void;
       queueDialog: (...results: (string | null)[]) => void;
+      slow: (path: string) => void;
+      removeExternal: (path: string) => Promise<void>;
       settings: () => Settings;
     };
   }
@@ -232,6 +235,7 @@ export function installMockFs(): void {
           drives,
         } satisfies Places;
       case "list_dir":
+        if (slowPaths.has(a.path)) return new Promise((r) => setTimeout(() => r(listDir(a.path)), 900));
         return listDir(a.path);
       case "count_items":
         return listDir(a.path).filter((e) => !e.hidden).length;
@@ -320,6 +324,11 @@ export function installMockFs(): void {
     menu: (id) => emit("menu", id),
     setSystemClipboard: (paths) => { sysClipboard = paths; },
     queueDialog: (...results) => { nextDialog.push(...results); },
+    slow: (path) => { slowPaths.add(path); },
+    removeExternal: async (path) => {
+      delete dirNode(parentOf(path)).children![nameOf(path)];
+      await emit("dir-changed", path);
+    },
     settings: () => mockSettings,
   };
 }
