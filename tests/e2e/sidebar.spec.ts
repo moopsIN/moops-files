@@ -81,3 +81,20 @@ test("a short window makes the sidebar scroll, and the current place stays in vi
   await side(page).getByRole("button", { name: /USB/ }).click();
   await expect(side(page).locator("button.on")).toBeInViewport({ ratio: 1 });
 });
+
+test("title bar: 'moops' wordmark, sidebar button just inside the sidebar's right edge, no wordmark when collapsed", async ({ page }) => {
+  await start(page);
+  const word = page.locator(".titlebar .wordmark");
+  await expect(word).toHaveText("moops");
+  const btn = (await sideBtn(page).boundingBox())!;
+  const bar = (await side(page).boundingBox())!;
+  const right = bar.x + bar.width;
+  expect(btn.x + btn.width).toBeLessThanOrEqual(right);
+  expect(btn.x + btn.width).toBeGreaterThan(right - 16);
+  // The search starts level with the files card.
+  const search = (await page.locator(".search").boundingBox())!;
+  const card = (await page.locator(".files-card").boundingBox())!;
+  expect(Math.abs(search.x - card.x)).toBeLessThan(3);
+  await sideBtn(page).click();
+  await expect(word).toBeHidden();
+});

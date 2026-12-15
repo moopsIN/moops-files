@@ -65,8 +65,15 @@ h1, h2, p, ul, dl, dd { margin: 0; }
    Its width follows the sidebar so the search lines up with the files card. */
 .tb-lead {
   display: flex; align-items: center; gap: 12px; flex: none;
-  width: calc(var(--side) - 6px); min-width: max-content; transition: width 0.24s ease;
+  /* Button ends 6px inside the sidebar's right edge; the margin keeps the search level with the files card. */
+  width: calc(var(--side) - 12px); margin-right: 6px; min-width: max-content; transition: width 0.24s ease;
 }
+.wordmark {
+  flex: 1; min-width: 0; font-size: 20px; font-weight: 800; letter-spacing: -0.03em; line-height: 1;
+  white-space: nowrap; overflow: hidden; transition: opacity 0.15s;
+}
+.side-btn { margin-left: auto; }
+.side-min .wordmark { display: none; }
 .search {
   flex: 1 1 180px; display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 12px;
   border: var(--bw) solid var(--hair); border-radius: calc(var(--r) * 0.7); background: var(--soft);
@@ -423,7 +430,7 @@ dt { color: var(--mute); } dd { font-weight: 600; text-align: right; overflow-wr
   /* The rail always shows every place; groups only open and close in wider windows. */
   .side .grp.closed .grpb { grid-template-rows: 1fr; opacity: 1; visibility: visible; }
   .side .grph { pointer-events: none; }
-  .side .grph .chev, .side-btn { display: none; }
+  .side .grph .chev, .side-btn, .wordmark { display: none; }
   .sizer { display: none; }
 }
 

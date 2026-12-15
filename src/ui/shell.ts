@@ -17,6 +17,7 @@ function titlebarHtml(os: Os): string {
   return `<header class="titlebar" data-tauri-drag-region>
     <div class="tb-lead" data-tauri-drag-region>
       ${os === "mac" ? `<span class="lights" aria-hidden="true" data-tauri-drag-region><i></i><i></i><i></i></span>` : ""}
+      <span class="wordmark" data-tauri-drag-region>moops</span>
       <button class="btn side-btn" id="side-btn" aria-expanded="true" aria-controls="side" title="Hide sidebar" aria-label="Sidebar">${UI.sidebar}</button>
     </div>
     <label class="search">${UI.search}<input id="q" type="search" placeholder="Search this folder" autocomplete="off" spellcheck="false" aria-label="Search this folder"></label>
