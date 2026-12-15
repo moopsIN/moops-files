@@ -6,6 +6,7 @@ mod fs_ops;
 mod menu;
 mod ops;
 mod places;
+mod settings;
 mod watcher;
 mod window;
 
@@ -16,6 +17,7 @@ pub const APP_NAME: &str = "MoopsFiles";
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_dialog::init())
         .invoke_handler(tauri::generate_handler![
             commands::list_dir,
             commands::count_items,
@@ -36,6 +38,13 @@ pub fn run() {
             commands::clipboard_write_files,
             commands::clipboard_read_files,
             commands::clipboard_write_text,
+            commands::get_settings,
+            commands::save_settings,
+            commands::list_themes,
+            commands::save_theme,
+            commands::delete_theme,
+            commands::import_theme,
+            commands::export_theme,
         ])
         .manage(commands::Ops::default())
         .manage(watcher::FolderWatcher::default())

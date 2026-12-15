@@ -197,3 +197,70 @@ pub async fn clipboard_read_files() -> AppResult<Vec<String>> {
 pub async fn clipboard_write_text(text: String) -> AppResult<()> {
     blocking(move || crate::clip::write_text(text)).await
 }
+
+// ---------- Phase 5: settings and themes ----------
+
+use crate::settings::{self, Settings, Theme};
+use tauri::Manager;
+
+fn config_dir(app: &AppHandle) -> AppResult<PathBuf> {
+    app.path()
+        .app_config_dir()
+        .map_err(|e| AppError::new(ErrorKind::Io, format!("No settings folder: {e}")))
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LoadedSettings {
+    settings: Settings,
+    /// A damaged settings file was set aside as settings.json.bak.
+    recovered: bool,
+}
+
+#[tauri::command]
+pub async fn get_settings(app: AppHandle) -> AppResult<LoadedSettings> {
+    let dir = config_dir(&app)?;
+    blocking(move || {
+        let (settings, recovered) = settings::load(&dir);
+        Ok(LoadedSettings {
+            settings,
+            recovered,
+        })
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn save_settings(app: AppHandle, settings: Settings) -> AppResult<Settings> {
+    let dir = config_dir(&app)?;
+    blocking(move || settings::save(&dir, settings)).await
+}
+
+#[tauri::command]
+pub async fn list_themes(app: AppHandle) -> AppResult<Vec<Theme>> {
+    let dir = config_dir(&app)?;
+    blocking(move || Ok(settings::list_themes(&dir))).await
+}
+
+#[tauri::command]
+pub async fn save_theme(app: AppHandle, theme: Theme) -> AppResult<Theme> {
+    let dir = config_dir(&app)?;
+    blocking(move || settings::save_theme(&dir, theme)).await
+}
+
+#[tauri::command]
+pub async fn delete_theme(app: AppHandle, name: String) -> AppResult<()> {
+    let dir = config_dir(&app)?;
+    blocking(move || settings::delete_theme(&dir, &name)).await
+}
+
+#[tauri::command]
+pub async fn import_theme(app: AppHandle, path: String) -> AppResult<Theme> {
+    let dir = config_dir(&app)?;
+    blocking(move || settings::import_theme(&dir, &PathBuf::from(path))).await
+}
+
+#[tauri::command]
+pub async fn export_theme(theme: Theme, path: String) -> AppResult<()> {
+    blocking(move || settings::export_theme(&theme, &PathBuf::from(path))).await
+}
