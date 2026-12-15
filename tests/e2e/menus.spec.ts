@@ -20,7 +20,7 @@ test("right-click a file: menu with OS wording, disabled items and Escape", asyn
   await tile(page, "todo.md").click({ button: "right" });
   await expect(tile(page, "todo.md")).toHaveClass(/\bsel\b/);
   await expect(item(page, /Show in Finder/)).toBeVisible(); // Playwright's WebKit reports macOS
-  await expect(item(page, /^Open(?! in)/)).toBeFocused();
+  await expect(item(page, /^Open(?! in| with)/)).toBeFocused();
   await expect(item(page, /Pin to sidebar/)).toBeDisabled(); // only folders
   await page.keyboard.press("Escape");
   await expect(menu(page)).toBeHidden();
@@ -51,6 +51,7 @@ test("keyboard: menu key opens the menu on the selection; arrows and Enter pick"
   await tile(page, "Budget.xlsx").click();
   await page.keyboard.press("Shift+F10");
   await expect(menu(page)).toBeVisible();
+  await page.keyboard.press("ArrowDown"); // Open with…
   await page.keyboard.press("ArrowDown"); // Show in Finder
   await page.keyboard.press("ArrowDown"); // Open in Terminal
   await page.keyboard.press("ArrowDown"); // Cut
@@ -177,4 +178,32 @@ test("Open in Terminal: on a folder, a file (its folder) and empty space", async
     "/Users/sample/Desktop/todo.md", // Rust opens the file's folder
     "/Users/sample/Desktop",
   ]);
+});
+
+test("Open with… lists the apps (default first) and opens with the one picked", async ({ page }) => {
+  await openFolder(page, "Desktop");
+  await tile(page, "todo.md").click({ button: "right" });
+  await item(page, "Open with…").click();
+  await expect(item(page, "TextEdit (default)")).toBeVisible();
+  await expect(item(page, "Choose another app…")).toBeVisible();
+  await item(page, "Visual Studio Code").click();
+  await expect.poll(() => page.evaluate(() => window.__mockfs!.log.openWith)).toEqual([
+    ["/Users/sample/Desktop/todo.md", "/Applications/Visual Studio Code.app"],
+  ]);
+});
+
+test("Open with… says so when no app is found", async ({ page }) => {
+  await openFolder(page, "Desktop");
+  await tile(page, "meeting.mp4").click({ button: "right" });
+  await item(page, "Open with…").click();
+  await expect(item(page, "No apps found for this file")).toBeDisabled();
+});
+
+test("Windows: Open with… opens the system picker", async ({ page }) => {
+  // (The mock uses Mac-style paths, so the path bar looks odd under ?os=windows; wait on the file instead.)
+  await page.goto("/?os=windows");
+  await page.locator("#places button", { hasText: "Desktop" }).click();
+  await tile(page, "todo.md").click({ button: "right" });
+  await item(page, "Open with…").click();
+  await expect.poll(() => page.evaluate(() => window.__mockfs!.log.openWith)).toEqual([["/Users/sample/Desktop/todo.md", ""]]);
 });
