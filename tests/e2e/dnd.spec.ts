@@ -58,7 +58,8 @@ test("a drop on a folder tile moves the files there (same drive), with Undo", as
 test("a drop on empty space lands in the open folder; holding ⌥/Ctrl copies instead", async ({ page }) => {
   await start(page);
   await page.locator("#places button", { hasText: "Music" }).click();
-  await page.evaluate(() => window.__mockfs!.setModifiers(navigator.platform.startsWith("Mac") ? { alt: true } : { ctrl: true }));
+  // ⌥ on macOS, Ctrl elsewhere; hold both, since Playwright's WebKit reports macOS on every system.
+  await page.evaluate(() => window.__mockfs!.setModifiers({ alt: true, ctrl: true }));
   const files = (await page.locator("#files").boundingBox())!;
   await drop(page, [`${HOME}/Desktop/todo.md`], { x: files.x + files.width - 40, y: files.y + files.height - 40 });
   await expect(page.locator(".toast").last()).toContainText("Copied");
