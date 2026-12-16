@@ -244,8 +244,8 @@ input[type="range"]:hover::-webkit-slider-thumb { transform: scale(1.15); }
 .tmb {
   position: absolute; inset: 4% 0; display: block; overflow: hidden;
   /* a photo card: straight edges, a thin white mat inside the outline (user, 2026-12-16) */
-  border: var(--bw) solid var(--line); border-radius: 0; padding: max(2px, calc(var(--sz) * 0.035));
-  background: #fff; box-shadow: var(--ds) var(--ds) 0 var(--sh);
+  border: 1px solid color-mix(in srgb, var(--line) 40%, transparent); border-radius: 0; padding: max(2px, calc(var(--sz) * 0.035));
+  background: #fff; box-shadow: 1px 1.5px 0 color-mix(in srgb, var(--sh) 25%, transparent); /* softer than cards (user, 2026-12-16) */
   animation: tmbin 0.25s ease-out;
 }
 .tmb img { width: 100%; height: 100%; object-fit: cover; display: block; border-radius: 0; }
