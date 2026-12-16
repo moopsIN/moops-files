@@ -126,6 +126,7 @@ export function openThemePanel(o: ThemePanelOptions): void {
     if (e.key !== "Escape") return;
     e.stopPropagation();
     if (tc.naming()) return tc.cancelNaming();
+    if (tc.closePalette()) return;
     close();
     o.button.focus();
   };

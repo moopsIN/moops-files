@@ -62,6 +62,7 @@ test("colour from Theme → Colours, and Show Moops in Settings", async ({ page 
   await page.locator("#theme-btn").click();
   const panel = page.getByRole("dialog", { name: "Theme and settings" });
   await panel.getByRole("tab", { name: "Colours" }).click();
+  await panel.getByRole("button", { name: /^Moops colour/ }).click(); // the chip opens the palette
   await panel.getByRole("button", { name: "Plum Moops" }).click();
   const skin = await page.locator("#moops .mo-skin").evaluate((e) => getComputedStyle(e).fill);
   expect(skin).toBe("rgb(127, 90, 168)");
@@ -88,6 +89,7 @@ test("each preset brings its own Moops colour", async ({ page }) => {
   await expect(panel.locator('.pre[data-theme-name="Lilac"]')).toHaveAttribute("aria-pressed", "true");
   // Changing Moops' colour afterwards makes it a custom look, like any other colour change.
   await panel.getByRole("tab", { name: "Colours" }).click();
+  await panel.getByRole("button", { name: /^Moops colour/ }).click();
   await panel.getByRole("button", { name: "Teal Moops" }).click();
   await panel.getByRole("tab", { name: "Presets" }).click();
   await expect(panel.locator('.pre[data-theme-name="Lilac"]')).toHaveAttribute("aria-pressed", "false");

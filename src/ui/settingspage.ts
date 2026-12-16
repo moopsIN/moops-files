@@ -534,6 +534,7 @@ export function mountSettingsPage(o: SettingsPageOptions): SettingsPage {
   });
   o.page.addEventListener("keydown", (e) => {
     if (e.key === "Escape" && tc.naming()) { e.stopPropagation(); tc.cancelNaming(); }
+    else if (e.key === "Escape" && tc.closePalette()) e.stopPropagation();
   });
 
   // ---------- open / close ----------

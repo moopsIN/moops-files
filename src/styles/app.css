@@ -500,6 +500,23 @@ dt { color: var(--mute); } dd { font-weight: 600; text-align: right; overflow-wr
 .crow, .srow { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 40px; font-size: 14px; }
 .chips { display: flex; flex-wrap: wrap; gap: 5px; justify-content: flex-end; }
 .pastels { display: flex; gap: 5px; }
+/* Colours (2026-12-16): one calm chip per row; a small palette opens under it */
+.cchip {
+  position: relative; display: inline-flex; align-items: center; gap: 8px; min-height: 32px; max-width: 60%; padding: 0 10px 0 5px;
+  border: 1.5px solid var(--line); border-radius: 99px; background: var(--field); color: var(--ink);
+  font-size: 13px; font-weight: 600; cursor: pointer; box-shadow: 1.5px 1.5px 0 var(--sh); transition: transform 0.15s var(--spring);
+}
+.cchip:hover { transform: translate(-1px, -1px); }
+.cchip > i { width: 22px; height: 22px; flex: none; border-radius: 50%; border: 1.5px solid var(--line); }
+.cchip > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.cchip > svg { width: 12px; height: 12px; flex: none; color: var(--mute); transition: transform 0.18s var(--spring); }
+.cchip[aria-expanded="true"] > svg { transform: rotate(180deg); }
+:is(.pop, .setpage) .cpick input[type="color"] { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; border: 0; box-shadow: none; cursor: pointer; transform: none; }
+.cpal { display: flex; justify-content: center; margin: 0 0 6px; padding: 10px 12px; border: 1.5px solid var(--hair); border-radius: 12px; background: var(--soft); animation: pop 0.2s var(--spring); }
+.cpal .fswatches { grid-template-columns: repeat(5, 26px); gap: 8px; }
+.setpage .cpal .fswatches { grid-template-columns: repeat(10, 24px); }
+.cpal .fsw { width: 26px; height: 26px; }
+.setpage .cpal .fsw { width: 24px; height: 24px; }
 .fswatches { display: grid; grid-template-columns: repeat(5, 22px); gap: 6px; }
 .fsw { width: 22px; height: 22px; padding: 0; border: var(--bw) solid #141414; border-radius: 50%; cursor: pointer; box-shadow: 1.5px 1.5px 0 var(--sh); transition: transform 0.15s var(--spring); }
 .fsw:hover, .fsw:focus-visible { transform: scale(1.15); }
