@@ -169,7 +169,7 @@ mod gtk_impl {
     use super::PathBuf;
     use gtk::gdk;
     use gtk::gdk_pixbuf::PixbufLoader;
-    use gtk::glib::ObjectExt;
+    use gtk::glib::object::ObjectExt;
     use gtk::prelude::{DragContextExtManual, PixbufLoaderExt, WidgetExt, WidgetExtManual};
     use std::cell::RefCell;
     use std::rc::Rc;
