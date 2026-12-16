@@ -218,10 +218,10 @@ mod gtk_impl {
             return false;
         };
         let loader = PixbufLoader::new();
-        if loader.write(&icon).and_then(|_| loader.close()).is_ok() {
-            if let Some(pix) = loader.pixbuf() {
-                ctx.drag_set_icon_pixbuf(&pix, 0, 0);
-            }
+        if loader.write(&icon).and_then(|_| loader.close()).is_ok()
+            && let Some(pix) = loader.pixbuf()
+        {
+            ctx.drag_set_icon_pixbuf(&pix, 0, 0);
         }
         true
     }
