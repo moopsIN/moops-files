@@ -240,15 +240,23 @@ input[type="range"]:hover::-webkit-slider-thumb { transform: scale(1.15); }
 .ic { position: relative; width: var(--sz); height: calc(var(--sz) * 0.86); flex: none; transition: transform 0.22s var(--spring); }
 .ic > svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
 .it:hover .ic { transform: translateY(-2px); }
-/* Thumbnails (Phase 9): the picture as a photo card — straight edges, white mat, thin outline, small hard shadow; videos get a play badge. */
+/* Thumbnails (Phase 9): the picture itself, straight edges and a small soft shadow; videos get a play badge. */
+/* Each photo card takes its picture's own shape (2026-12-16): at most the icon box, at least ~40% of it
+   on each side; very tall or wide pictures are cropped a little at those limits rather than shrunk to slivers. */
+.it.th .ic { container-type: size; display: grid; place-items: end center; }
 .tmb {
-  position: absolute; inset: 4% 0; display: block; overflow: hidden;
-  /* a photo card: straight edges, a thin white mat inside the outline (user, 2026-12-16) */
-  border: 1px solid color-mix(in srgb, var(--line) 40%, transparent); border-radius: 0; padding: max(2px, calc(var(--sz) * 0.035));
-  background: #fff; box-shadow: 1px 1.5px 0 color-mix(in srgb, var(--sh) 25%, transparent); /* softer than cards (user, 2026-12-16) */
+
+  position: relative; display: block; line-height: 0; overflow: hidden;
+  /* no border or mat: just the picture with a small soft shadow (user, 2026-12-16) */
+  border: 0; border-radius: 0; padding: 0;
+  background: var(--soft); box-shadow: 0 1px 4px rgba(0, 0, 0, 0.22);
   animation: tmbin 0.25s ease-out;
 }
-.tmb img { width: 100%; height: 100%; object-fit: cover; display: block; border-radius: 0; }
+.tmb img {
+  display: block; width: auto; height: auto; object-fit: cover; border-radius: 0;
+  max-width: 100cqw; max-height: 100cqh;
+  min-width: 40cqw; min-height: 40cqh;
+}
 .tmb .play {
   position: absolute; right: 6%; bottom: 8%; width: max(16px, calc(var(--sz) * 0.24)); aspect-ratio: 1; border-radius: 50%;
   background: var(--field); border: 1.5px solid var(--line); box-shadow: 1px 1px 0 var(--sh);

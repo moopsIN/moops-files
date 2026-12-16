@@ -329,7 +329,9 @@ export function installMockFs(): void {
         if (name.includes("broken")) return null;
         let h = 0;
         for (const ch of name) h = (h * 31 + ch.charCodeAt(0)) % 360;
-        const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 120"><defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="hsl(${h} 70% 72%)"/><stop offset="1" stop-color="hsl(${(h + 40) % 360} 60% 52%)"/></linearGradient></defs><rect width="160" height="120" fill="url(#g)"/><circle cx="118" cy="34" r="14" fill="hsl(${(h + 180) % 360} 90% 85%)"/><path d="M0 120 L48 62 L78 92 L104 70 L160 120 Z" fill="hsl(${(h + 90) % 360} 35% 32%)"/></svg>`;
+        // Varied shapes (landscape, portrait, square, wide, tall) like real photos.
+        const [w, hh] = ([[160, 120], [120, 160], [140, 140], [192, 108], [108, 192], [210, 90]] as const)[h % 6];
+        const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 120" width="${w * 2}" height="${hh * 2}" preserveAspectRatio="xMidYMid slice"><defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="hsl(${h} 70% 72%)"/><stop offset="1" stop-color="hsl(${(h + 40) % 360} 60% 52%)"/></linearGradient></defs><rect width="160" height="120" fill="url(#g)"/><circle cx="118" cy="34" r="14" fill="hsl(${(h + 180) % 360} 90% 85%)"/><path d="M0 120 L48 62 L78 92 L104 70 L160 120 Z" fill="hsl(${(h + 90) % 360} 35% 32%)"/></svg>`;
         return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
       }
       case "new_window":
