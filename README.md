@@ -145,4 +145,4 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for commit and testing rules, and [CHANGE
 
 ## Licence
 
-[MIT](LICENSE) © 2026 Moops.
+[MIT](LICENSE) © 2026 [Moops Design](https://moops.in) · design.moops@gmail.com

@@ -18,7 +18,21 @@ pub fn install(app: &tauri::App) -> tauri::Result<()> {
         crate::APP_NAME,
         true,
         &[
-            &PredefinedMenuItem::about(h, Some(&format!("About {}", crate::APP_NAME)), None)?,
+            &PredefinedMenuItem::about(
+                h,
+                Some(&format!("About {}", crate::APP_NAME)),
+                Some(tauri::menu::AboutMetadata {
+                    name: Some(crate::APP_NAME.into()),
+                    version: Some(env!("CARGO_PKG_VERSION").into()),
+                    comments: Some("A simple, colourful file manager.".into()),
+                    copyright: Some(
+                        "© 2026 Moops Design · moops.in · design.moops@gmail.com".into(),
+                    ),
+                    website: Some("https://moops.in".into()),
+                    website_label: Some("moops.in".into()),
+                    ..Default::default()
+                }),
+            )?,
             &sep()?,
             &item("settings", "Settings…", Some("CmdOrCtrl+Comma"))?,
             &sep()?,
