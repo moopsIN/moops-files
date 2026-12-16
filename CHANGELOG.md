@@ -18,6 +18,10 @@
 
 ### Changed
 - The info column shows how many files and folders a folder or drive holds, instead of a size. Only files show a size.
+- The Colours settings are calmer: one chip per row, and folders and pastels open a small palette.
+
+### Removed
+- Moops, the animated mascot. Its never-ending animation used about a quarter of a CPU core even when the app was idle. Without it, Files by Moops uses next to no CPU at rest. The name and icon stay.
 
 ## 1.0.0
 
@@ -56,7 +60,6 @@ The first release of **Files by Moops**, a friendly, colourful file manager for 
 - Native window buttons and menu bar on macOS, and its own window buttons on Windows and Linux.
 - Each OS's own words for Finder, Explorer and This PC.
 - Keyboard shortcuts for everything, listed in Settings → Shortcuts.
-- Moops the mascot blinks, dozes, and reacts to what you do. You can recolour or hide it.
 - Everything stays on your computer. No accounts, no telemetry.
 
 ### Not in 1.0

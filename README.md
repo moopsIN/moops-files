@@ -4,7 +4,7 @@
 
 A friendly, colourful file manager for macOS, Windows and Linux.
 
-Its style is half neo-brutalist and half minimal: pastel bento cards, crisp outlines, small hard shadows and quick little animations. It does the everyday jobs (browse, open, copy, move, rename, trash, compress) without the clutter, and it looks the same on every system. Moops, the mascot in the corner, reacts to what you do.
+Its style is half neo-brutalist and half minimal: pastel bento cards, crisp outlines, small hard shadows and quick little animations. It does the everyday jobs (browse, open, copy, move, rename, trash, compress) without the clutter, and it looks the same on every system.
 
 ![Files by Moops showing the Home folder, with the sidebar, the files and the info column](screenshots/01-home.png)
 
@@ -60,7 +60,6 @@ Its style is half neo-brutalist and half minimal: pastel bento cards, crisp outl
   - Native window buttons on macOS, and its own buttons on Windows and Linux.
   - The macOS menu bar, Open in Terminal, and the Trash or Recycle Bin.
   - Each OS's own words: Finder, Explorer, This PC.
-- **Moops:** a small mascot that blinks, dozes, and reacts to copying, deleting and errors. You can recolour or hide it.
 - **Private:** everything stays on your computer. No accounts, no telemetry.
 
 ## Keyboard shortcuts
