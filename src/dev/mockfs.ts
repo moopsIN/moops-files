@@ -2,6 +2,7 @@
 // main.ts imports it only when running `vite` outside the Tauri window.
 import { emit } from "@tauri-apps/api/event";
 import { mockIPC } from "@tauri-apps/api/mocks";
+import { version as APP_VERSION } from "../../package.json";
 import type { AppError, DragDrop, Drive, Entry, Kind, Places, Settings, Theme, Trashed } from "../api";
 
 const HOME = "/Users/sample";
@@ -476,7 +477,7 @@ export function installMockFs(): void {
         return mockSettings;
       }
       case "plugin:app|version":
-        return "0.7.0";
+        return APP_VERSION;
       case "plugin:opener|open_url":
         log.opened.push((args as { url: string }).url);
         return null;

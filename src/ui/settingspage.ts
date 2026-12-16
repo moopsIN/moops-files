@@ -12,6 +12,7 @@ import { applyTheme } from "../theme";
 import { confirmDialog } from "./confirm";
 import { esc } from "./icons";
 import { chip, createThemeControls } from "./themecontrols";
+import appIcon from "../assets/icon.svg?raw";
 
 export interface SettingsPageOptions {
   nav: HTMLElement;
@@ -48,7 +49,7 @@ interface Row {
   /** The control sits under the label instead of beside it. */
   wide?: boolean;
 }
-interface Group { title: string; rows: Row[] }
+interface Group { title: string; rows: Row[]; /** No visible title (the card speaks for itself). */ bare?: boolean }
 interface Section { id: SectionId; label: string; intro: string; icon: string; groups: () => Group[] }
 
 const svg = (d: string) =>
@@ -67,6 +68,9 @@ const ICONS: Record<SectionId, string> = {
 
 const OS_NAME: Record<Os, string> = { mac: "macOS", windows: "Windows", linux: "Linux" };
 const REPO = "https://github.com/moopsIN/moops-files";
+/** Who makes Files by Moops (Settings → About). */
+export const MAKER = { name: "Moops Design", site: "moops.in", siteUrl: "https://moops.in", email: "design.moops@gmail.com" };
+export const TAGLINE = "A simple, colourful file manager.";
 
 export function mountSettingsPage(o: SettingsPageOptions): SettingsPage {
   let section: SectionId = "general";
@@ -244,9 +248,18 @@ export function mountSettingsPage(o: SettingsPageOptions): SettingsPage {
     },
     {
       id: "about", label: "About", icon: ICONS.about,
-      intro: "A simple, colourful file manager.",
+      intro: "Who makes Files by Moops, and which version you have.",
       groups: () => [
-        { title: "Files by Moops", rows: [
+        { title: "Files by Moops", bare: true, rows: [
+          { label: "Files by Moops", keywords: "about name version description", wide: true, control: () =>
+            `<div class="about-hero"><span class="about-icon">${appIcon}</span><span class="about-text"><b class="about-name">Files by Moops</b><span class="about-line">${esc(TAGLINE)}</span><span class="about-ver">Version ${esc(version || "…")}</span></span></div>` },
+        ] },
+        { title: "Made by", rows: [
+          { label: MAKER.name, hint: "Design and development", keywords: "about us team company maker moops design", control: () => "" },
+          { label: "Website", hint: MAKER.site, keywords: "about us web site moops.in", control: () => btn("site", "Visit") },
+          { label: "Email", hint: MAKER.email, keywords: "about us contact mail support feedback", control: () => btn("mail", "Write") },
+        ] },
+        { title: "This copy", rows: [
           { label: "Version", keywords: "version update", control: () => `<span class="val">${esc(version || "…")}</span>` },
           { label: "System", control: () => `<span class="val">${OS_NAME[o.os]}</span>` },
           { label: "Built with", control: () => `<span class="val">Rust and Tauri 2</span>` },
@@ -320,7 +333,8 @@ export function mountSettingsPage(o: SettingsPageOptions): SettingsPage {
       : "";
     return `<div class="sr${r.wide ? " wide" : ""}">${head}<div class="sc">${r.control()}</div></div>`;
   };
-  const groupHtml = (g: Group) => `<section class="sg" aria-label="${esc(g.title)}"><h3>${esc(g.title)}</h3>${g.rows.map((r) => rowHtml(r, g)).join("")}</section>`;
+  const groupHtml = (g: Group) =>
+    `<section class="sg" aria-label="${esc(g.title)}">${g.bare ? "" : `<h3>${esc(g.title)}</h3>`}${g.rows.map((r) => rowHtml(r, g)).join("")}</section>`;
 
   function renderNav() {
     o.nav.innerHTML = `
@@ -444,6 +458,8 @@ export function mountSettingsPage(o: SettingsPageOptions): SettingsPage {
       case "reveal": if (settingsPath) await api.reveal(settingsPath).catch((err) => o.toast(asAppError(err).message)); return;
       case "repo": return void api.openUrl(REPO).catch((err) => o.toast(asAppError(err).message));
       case "releases": return void api.openUrl(`${REPO}/releases`).catch((err) => o.toast(asAppError(err).message));
+      case "site": return void api.openUrl(MAKER.siteUrl).catch((err) => o.toast(asAppError(err).message));
+      case "mail": return void api.openUrl(`mailto:${MAKER.email}?subject=${encodeURIComponent("Files by Moops")}`).catch((err) => o.toast(asAppError(err).message));
       case "forget-views": clearFolderViews(); o.onSettings({}); return o.toast("Every folder uses the default view again");
       case "clear-notes": {
         const ok = await confirmDialog({ title: "Clear all folder notes?", body: `This deletes the notes of ${notesCount} ${notesCount === 1 ? "folder" : "folders"}. It can’t be undone.`, confirm: "Clear notes", danger: true });

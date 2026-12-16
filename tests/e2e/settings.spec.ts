@@ -56,7 +56,7 @@ test("sections: click or arrow through them; file shortcuts are off meanwhile", 
   await expect(sp(page).getByRole("heading", { level: 1 })).toHaveText("Files & folders");
   await expect(section(page, "Files & folders")).toBeFocused();
   await section(page, "About").click();
-  await expect(sp(page)).toContainText("0.7.0");
+  await expect(sp(page)).toContainText(/Version \d+\.\d+\.\d+/);
   await page.keyboard.press("ControlOrMeta+Shift+KeyN"); // New folder: ignored here
   await done(page);
   await expect(tile(page, "untitled folder")).toHaveCount(0);
@@ -214,3 +214,24 @@ test("shortcuts list uses each OS's keys", async ({ page }) => {
   await expect(row(page, "Move to Trash").locator("kbd")).toHaveText("Del");
 });
 
+
+test("About tells you who makes it, the name, one line and the version, with working links", async ({ page }) => {
+  await start(page);
+  await openSettings(page, "About");
+  const hero = sp(page).locator(".about-hero");
+  await expect(hero.locator(".about-name")).toHaveText("Files by Moops");
+  await expect(hero.locator(".about-line")).toHaveText("A simple, colourful file manager.");
+  await expect(hero.locator(".about-ver")).toHaveText(/^Version \d+\.\d+\.\d+$/);
+  await expect(row(page, "Moops Design")).toBeVisible();
+  await expect(row(page, "Website")).toContainText("moops.in");
+  await expect(row(page, "Email")).toContainText("design.moops@gmail.com");
+  await row(page, "Website").getByRole("button", { name: "Visit" }).click();
+  await row(page, "Email").getByRole("button", { name: "Write" }).click();
+  await expect.poll(async () => (await page.evaluate(() => window.__mockfs!.log.opened)).slice(-2)).toEqual([
+    "https://moops.in",
+    "mailto:design.moops@gmail.com?subject=Files%20by%20Moops",
+  ]);
+  // Search finds it too.
+  await nav(page).getByRole("searchbox").fill("contact");
+  await expect(row(page, "Email")).toBeVisible();
+});
