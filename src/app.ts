@@ -18,7 +18,6 @@ import { applyTheme } from "./theme";
 import { mountSettingsPage } from "./ui/settingspage";
 import { BADGES, binIcon, computerIcon, driveIcon, ejectGlyph, esc, type Emblem, fileIcon, folderIcon, KINDS, UI } from "./ui/icons";
 import { confirmDialog } from "./ui/confirm";
-import { moops } from "./ui/mascot";
 import { closeMenu, isMenuOpen, openMenu, type MenuEntry } from "./ui/contextmenu";
 import { arrangeMenu } from "./menuconfig";
 import { showProgress, type ProgressCard } from "./ui/progress";
@@ -175,7 +174,6 @@ export function startApp(frame: Frame, os: Os, toast: Toast, store: SettingsStor
     tabs.splice(activeTab + 1, 0, t);
     freshTab = t.id;
     void showTab(activeTab + 1);
-    moops("open");
   }
   function closeTab(i = activeTab) {
     if (tabs.length < 2 || !tabs[i]) return;
@@ -291,7 +289,6 @@ export function startApp(frame: Frame, os: Os, toast: Toast, store: SettingsStor
       if (store.get().watchFolders) void api.watch(path).catch(() => {}); // live updates are a bonus; browsing works without them
       store.update({ lastFolder: path });
     }
-    if (how !== "none") moops("open");
     return true;
   }
 
@@ -539,7 +536,6 @@ export function startApp(frame: Frame, os: Os, toast: Toast, store: SettingsStor
     }
     await reload(dest === S.path ? out : undefined);
     toast(`${mode === "move" ? "Moved" : "Copied"} ${label(out)} ${where}`);
-    moops(mode === "move" ? "paste" : "copy");
   }
 
   // Settings changed in another window: take them (tabs stay per window), without saving again.
@@ -684,7 +680,6 @@ export function startApp(frame: Frame, os: Os, toast: Toast, store: SettingsStor
     try {
       await api.ejectDrive(path);
       toast(`Ejected ${d.name}. It’s safe to unplug.`);
-      moops("open");
     } catch (err) {
       fail(err);
     }
@@ -973,7 +968,6 @@ export function startApp(frame: Frame, os: Os, toast: Toast, store: SettingsStor
     if ("defaultSort" in patch || "sortDescending" in patch) { S.sort = st.defaultSort; S.dir = st.sortDescending ? -1 : 1; }
     if ("watchFolders" in patch && st.watchFolders && S.path !== TRASH && S.path) void api.watch(S.path).catch(() => {});
     const html = document.documentElement.classList;
-    html.toggle("no-moops", !st.showMascot);
     html.toggle("motion-reduce", st.motion === "reduce");
     html.toggle("dense", st.density === "compact");
     frame.toggleSide(st.sidebarCollapsed);
@@ -1065,7 +1059,7 @@ export function startApp(frame: Frame, os: Os, toast: Toast, store: SettingsStor
   const selected = () => S.visible.filter((e) => S.sel.set.has(e.path)).map((e) => e.path);
   const baseName = (p: string) => p.slice(Math.max(p.lastIndexOf("/"), p.lastIndexOf("\\")) + 1);
   const label = (paths: string[]) => (paths.length === 1 ? `“${baseName(paths[0])}”` : `${paths.length} items`);
-  const fail = (e: unknown) => { toast(friendlyError(asAppError(e))); moops("error"); };
+  const fail = (e: unknown) => toast(friendlyError(asAppError(e)));
 
   function setClip(mode: ClipMode) {
     if (special()) return;
@@ -1075,7 +1069,6 @@ export function startApp(frame: Frame, os: Os, toast: Toast, store: SettingsStor
     void api.clipboardWriteFiles(paths, mode === "cut").catch(() => {}); // other apps can paste (and see a cut) too
     refresh(false);
     toast(`${mode === "cut" ? "Cut" : "Copied"} ${label(paths)}`);
-    moops(mode === "cut" ? "cut" : "copy");
     const st2 = $("#st2");
     st2.classList.remove("bump");
     void st2.offsetWidth; // restart the nudge animation
@@ -1092,14 +1085,10 @@ export function startApp(frame: Frame, os: Os, toast: Toast, store: SettingsStor
     const id = ++opId;
     progressCards.set(id, showProgress(`${verb} ${what}`, () => void api.cancelOp(id), undefined, fmtSize));
     try {
-      const started = Date.now();
-      const out = await job(id);
-      if (Date.now() - started > 1500) moops("cheer"); // a long job finished
-      return out;
+      return await job(id);
     } catch (e) {
       const err = asAppError(e);
       toast(err.kind === "cancelled" ? `${verb} cancelled` : friendlyError(err));
-      if (err.kind !== "cancelled") moops("error");
       return null;
     } finally {
       progressCards.get(id)?.close();
@@ -1120,7 +1109,6 @@ export function startApp(frame: Frame, os: Os, toast: Toast, store: SettingsStor
     if (!out) return;
     await reload([out]);
     toast(`Created “${baseName(out)}”`);
-    moops("compress");
     record(`Compressed ${label(paths)}`, () => api.trash([out]).then(() => {}));
   }
 
@@ -1135,7 +1123,6 @@ export function startApp(frame: Frame, os: Os, toast: Toast, store: SettingsStor
     if (!made.length) return;
     await reload(made);
     toast(made.length === 1 ? `Extracted to “${baseName(made[0])}”` : `Extracted ${made.length} archives`);
-    moops("extract");
     record(`Extracted ${label(archives.map((a) => a.path))}`, () => api.trash(made).then(() => {}));
   }
 
@@ -1164,7 +1151,6 @@ export function startApp(frame: Frame, os: Os, toast: Toast, store: SettingsStor
     }
     await reload(out);
     toast(`${mode === "cut" ? "Moved" : "Pasted"} ${label(out)}`);
-    moops("paste");
     if (mode === "cut") {
       // Undo a move: put each item back in the folder it came from.
       const back = out.map((p, i) => [p, parentPath(paths[i], S.os) ?? S.path] as const);
@@ -1203,7 +1189,6 @@ export function startApp(frame: Frame, os: Os, toast: Toast, store: SettingsStor
     const out = await runTransfer(paths, S.path, "copy");
     if (out) {
       await reload(out);
-      moops("create");
       record(`Duplicated ${label(paths)}`, () => api.trash(out).then(() => {}));
     }
   }
@@ -1216,7 +1201,6 @@ export function startApp(frame: Frame, os: Os, toast: Toast, store: SettingsStor
       S.q = "";
       $<HTMLInputElement>("#q").value = "";
       await reload([p]);
-      moops("create");
       record(`Created “${baseName(p)}”`, () => api.trash([p]).then(() => {}));
       startRename();
     } catch (e) {
@@ -1251,7 +1235,6 @@ export function startApp(frame: Frame, os: Os, toast: Toast, store: SettingsStor
           const np = await api.rename(entry.path, name);
           if (clip) clip.paths = clip.paths.map((p) => (p === entry.path ? np : p));
           setTP(movePaths({ tags, pins }, [[entry.path, np]]));
-          moops("rename");
           const oldName = entry.name;
           record(`Renamed “${oldName}” to “${baseName(np)}”`, () => api.rename(np, oldName).then(() => {}));
           await reload([np]);
@@ -1286,11 +1269,10 @@ export function startApp(frame: Frame, os: Os, toast: Toast, store: SettingsStor
     try {
       const items = await api.trash(paths);
       await reload();
-      moops("trash");
       record(`Moved ${label(paths)} to Trash`, () => api.restore(items));
       toast(`Moved ${label(paths)} to Trash`, {
         undo: () => {
-          api.restore(items).then(() => { moops("undo"); return reload(items.map((i) => i.original)); }, fail);
+          api.restore(items).then(() => reload(items.map((i) => i.original)), fail);
         },
       });
     } catch (e) {
@@ -1314,7 +1296,6 @@ export function startApp(frame: Frame, os: Os, toast: Toast, store: SettingsStor
     try {
       await api.deletePermanently(paths);
       setTP(forgetPaths({ tags, pins }, paths));
-      moops("purge");
       record(`Deleted ${label(paths)} forever`);
       toast(`Deleted ${label(paths)}`);
     } catch (e) {
@@ -1378,7 +1359,6 @@ export function startApp(frame: Frame, os: Os, toast: Toast, store: SettingsStor
     try {
       await e.undo();
       e.undone = true;
-      moops("undo");
       toast(`Undid: ${e.text}`);
     } catch (err) {
       fail(err);
@@ -1513,7 +1493,7 @@ export function startApp(frame: Frame, os: Os, toast: Toast, store: SettingsStor
       danger: true,
     });
     if (!ok) return;
-    await api.trashPurge(ids).then(() => moops("purge")).then(() => toast(`Deleted ${names.length === 1 ? `“${names[0]}”` : `${names.length} items`}`), fail);
+    await api.trashPurge(ids).then(() => toast(`Deleted ${names.length === 1 ? `“${names[0]}”` : `${names.length} items`}`), fail);
     await reload();
   }
 
@@ -1527,7 +1507,7 @@ export function startApp(frame: Frame, os: Os, toast: Toast, store: SettingsStor
       danger: true,
     });
     if (!ok) return;
-    await api.trashEmpty().then(() => { moops("purge"); toast("Trash emptied"); }, fail);
+    await api.trashEmpty().then(() => toast("Trash emptied"), fail);
     await reload();
   }
 

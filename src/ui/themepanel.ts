@@ -65,7 +65,6 @@ export function openThemePanel(o: ThemePanelOptions): void {
       <div class="srow"><span>Default view</span><span class="chips">${(["grid", "list", "compact"] as const).map((v) => chip("data-default-view", v, v[0].toUpperCase() + v.slice(1), s.defaultView === v)).join("")}</span></div>
       <label class="srow"><span>Show hidden files</span><input type="checkbox" role="switch" class="switch" data-bool="showHidden" ${s.showHidden ? "checked" : ""}></label>
       <label class="srow"><span>Show thumbnails</span><input type="checkbox" role="switch" class="switch" data-bool="thumbnails" ${s.thumbnails ? "checked" : ""}></label>
-      <label class="srow"><span>Show Moops</span><input type="checkbox" role="switch" class="switch" data-bool="showMascot" ${s.showMascot ? "checked" : ""}></label>
       <label class="srow"><span>Ask before moving to Trash</span><input type="checkbox" role="switch" class="switch" data-bool="confirmTrash" ${s.confirmTrash ? "checked" : ""}></label>
       <p class="mut">Deleting forever always asks first.</p>`;
   }

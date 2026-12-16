@@ -4,7 +4,6 @@
 import { api, asAppError, type Appearance, type Settings, type Theme } from "../api";
 import type { SettingsStore } from "../settings";
 import { applyTheme, contrastWarnings, FOLDER_COLOURS, PRESETS, sameTheme } from "../theme";
-import { moops, MOOPS_COLOURS } from "./mascot";
 import { esc } from "./icons";
 
 export interface ThemeControlsOptions {
@@ -45,16 +44,14 @@ export const chip = (attr: string, value: string, label: string, on: boolean) =>
 export function createThemeControls(o: ThemeControlsOptions): ThemeControls {
   let userThemes: Theme[] = [];
   let naming = false;
-  // Colours (2026-12-16): one chip per row; folders, Moops and pastels open a small palette.
-  let palette: "folder" | "mascot" | "pastels" | null = null;
+  // Colours (2026-12-16): one chip per row; folders and pastels open a small palette.
+  let palette: "folder" | "pastels" | null = null;
   const CHEV = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg>';
   const st = () => o.store.get();
 
   function setTheme(t: Theme) {
-    const was = st().theme.name;
     o.store.update({ theme: t });
     applyTheme(t, st().appearance);
-    if (t.name !== "Custom" && t.name !== was) moops("theme");
     o.render();
   }
   const edit = (patch: Partial<Theme>) => setTheme({ ...st().theme, ...patch, name: "Custom" });
@@ -80,7 +77,6 @@ export function createThemeControls(o: ThemeControlsOptions): ThemeControls {
   const colours = () => {
     const t = st().theme;
     const warn = contrastWarnings(t);
-    const mascot = (t.mascot || "#5f7d3a").toLowerCase();
     const nameIn = (list: { name: string; hex: string }[], hex: string) => list.find((c) => c.hex === hex.toLowerCase())?.name ?? "Custom";
     // Background / accent: the chip itself opens the system colour picker.
     const pick = (key: "ground" | "accent", label: string) =>
@@ -94,9 +90,6 @@ export function createThemeControls(o: ThemeControlsOptions): ThemeControls {
       <div class="crow">Folders ${chip("folder", "Folder colour", esc(t.folder), nameIn(FOLDER_COLOURS, t.folder))}</div>
       ${palette === "folder" ? `<div class="cpal"><span class="fswatches" role="group" aria-label="Folder colour">${FOLDER_COLOURS.map((c) =>
         `<button type="button" class="fsw" data-folder="${c.hex}" style="background:${c.hex}" aria-label="${c.name} folders" title="${c.name}" aria-pressed="${t.folder.toLowerCase() === c.hex}"></button>`).join("")}</span></div>` : ""}
-      <div class="crow">Moops ${chip("mascot", "Moops colour", mascot, nameIn(MOOPS_COLOURS, mascot))}</div>
-      ${palette === "mascot" ? `<div class="cpal"><span class="fswatches" role="group" aria-label="Moops colour">${MOOPS_COLOURS.map((c) =>
-        `<button type="button" class="fsw" data-mascot="${c.hex}" style="background:${c.hex}" aria-label="${c.name} Moops" title="${c.name}" aria-pressed="${mascot === c.hex}"></button>`).join("")}</span></div>` : ""}
       <div class="crow">Pastels ${chip("pastels", "Pastels", stripes, "5 colours")}</div>
       ${palette === "pastels" ? `<div class="cpal"><span class="pastels">${t.pastels.map((c, i) => `<input type="color" data-pastel="${i}" value="${esc(c)}" aria-label="Pastel ${i + 1}">`).join("")}</span></div>` : ""}
       <p class="warn" role="status">${warn.length ? `Dark text is hard to read on: ${warn.join(", ")}` : ""}</p>`;
@@ -140,7 +133,6 @@ export function createThemeControls(o: ThemeControlsOptions): ThemeControls {
       return true;
     }
     if (b.dataset.folder) { palette = null; edit({ folder: b.dataset.folder }); return true; }
-    if (b.dataset.mascot) { palette = null; edit({ mascot: b.dataset.mascot }); moops("theme"); return true; }
     switch (b.dataset.act) {
       case "reset": setTheme({ ...PRESETS[0] }); return true;
       case "save": naming = true; o.render(); return true;

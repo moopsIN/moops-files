@@ -3,7 +3,7 @@ import { expect, test, type Page } from "@playwright/test";
 
 async function scan(page: Page, include?: string) {
   // Let entrance animations finish: mid-fade text would fail the contrast check.
-  // (capped: Moops and spinners keep animating, and a busy machine shouldn't stall the scan)
+  // (capped: spinners keep animating, and a busy machine shouldn't stall the scan)
   await page.evaluate(() =>
     Promise.race([
       Promise.all(document.getAnimations().filter((a) => a.effect?.getTiming().iterations !== Infinity).map((a) => a.finished.catch(() => {}))),

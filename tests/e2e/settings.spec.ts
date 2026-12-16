@@ -214,18 +214,3 @@ test("shortcuts list uses each OS's keys", async ({ page }) => {
   await expect(row(page, "Move to Trash").locator("kbd")).toHaveText("Del");
 });
 
-test("general: Moops can be turned off and on", async ({ page }) => {
-  await start(page);
-  await expect(page.locator("#moops")).toBeVisible();
-  await openSettings(page, "General");
-  const sw = row(page, "Show Moops the mascot").getByRole("switch");
-  await expect(sw).toBeChecked();
-  await sw.uncheck();
-  await expect.poll(() => settings(page)).toMatchObject({ showMascot: false });
-  await done(page);
-  await expect(page.locator("#moops")).toBeHidden();
-  await openSettings(page, "General");
-  await row(page, "Show Moops the mascot").getByRole("switch").check();
-  await done(page);
-  await expect(page.locator("#moops")).toBeVisible();
-});

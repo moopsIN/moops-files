@@ -110,10 +110,6 @@ export function mountSettingsPage(o: SettingsPageOptions): SettingsPage {
       groups: () => {
         const s = st();
         return [
-          { title: "Moops", rows: [
-            { label: "Show Moops the mascot", hint: "Moops sits in the bottom-right card and reacts to what you do, when the window is big enough (at least 1200 × 720). Its colour is under Appearance.", keywords: "mascot character animation hide",
-              control: () => sw("showMascot", "Show Moops the mascot") },
-          ] },
           { title: "Tabs", rows: [
             { label: "Reopen tabs next time", hint: "Your tabs come back when Files by Moops starts. Off: it opens one tab at the start folder below.", keywords: "tabs restore session remember",
               control: () => sw("reopenTabs", "Reopen tabs next time") },

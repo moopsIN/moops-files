@@ -140,12 +140,12 @@ const log: { opened: string[]; revealed: string[]; text: string[]; exported: str
 // Settings start as the app defaults; tests can preload them through localStorage "mock:settings".
 const MOCK_DEFAULTS: Settings = {
   version: 1, appearance: "auto", defaultView: "grid", defaultSize: 88, startFolder: "home", customFolder: null, lastFolder: null,
-  showHidden: false, confirmTrash: false, showMascot: true, sidebarCollapsed: false, closedGroups: [],
+  showHidden: false, confirmTrash: false, sidebarCollapsed: false, closedGroups: [],
   defaultSort: "name", sortDescending: false, foldersFirst: true, openOn: "double", dateFormat: "short", sizeUnits: "binary",
   showExtensions: true, watchFolders: true, hiddenPlaces: [], placeOrder: [], showDrives: true,
   motion: "system", density: "comfortable", menuFile: [], menuFolder: [], menuHidden: [], terminal: "auto", thumbnails: true, reopenTabs: true, openTabs: [], activeTab: 0, 
   tags: {}, pins: [],
-  theme: { name: "Sherbet", ground: "#ffe9d9", pastels: ["#ffc8dd", "#bde0fe", "#caf0c4", "#fff1a6", "#dcc8ff"], accent: "#ff5d8f", folder: "#ffd166", radius: 14, shadow: 1.5, mascot: "#5f7d3a" },
+  theme: { name: "Sherbet", ground: "#ffe9d9", pastels: ["#ffc8dd", "#bde0fe", "#caf0c4", "#fff1a6", "#dcc8ff"], accent: "#ff5d8f", folder: "#ffd166", radius: 14, shadow: 1.5 },
 };
 // Like the Rust side, older or partial settings get defaults for anything missing.
 let mockSettings: Settings = { ...MOCK_DEFAULTS, ...JSON.parse(localStorage.getItem("mock:settings") ?? "{}") };
@@ -168,7 +168,7 @@ function moveNotes(from: string, to: string) {
 const importable: Record<string, Theme> = {
   "/Users/sample/Downloads/night.moopstheme.json": {
     name: "Night Market", ground: "#ffd6a5", pastels: ["#ffadad", "#a0c4ff", "#caffbf", "#fdffb6", "#bdb2ff"],
-    accent: "#ff6392", folder: "#ffc857", radius: 6, shadow: 3, mascot: "#7f5aa8",
+    accent: "#ff6392", folder: "#ffc857", radius: 6, shadow: 3,
   },
 };
 const nextDialog: (string | null)[] = [];

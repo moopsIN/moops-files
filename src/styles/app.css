@@ -26,6 +26,7 @@ h1, h2, p, ul, dl, dd { margin: 0; }
 .files-card { flex: 1; min-height: 0; }
 .info { grid-area: info; display: flex; flex-direction: column; gap: 10px; min-height: 0; overflow: auto; }
 .info > .card:last-child { flex: 1; }
+.info #storec { flex: none; } /* Storage hugs its content; Folder notes take the spare height */
 
 .card {
   background: var(--paper); border: var(--bw) solid var(--line); border-radius: var(--r);

@@ -17,8 +17,6 @@ pub struct Theme {
     pub folder: String,
     pub radius: f32,
     pub shadow: f32,
-    /// Moops the mascot's colour.
-    pub mascot: String,
 }
 
 impl Default for Theme {
@@ -33,7 +31,6 @@ impl Default for Theme {
             folder: "#ffd166".into(),
             radius: 14.0,
             shadow: 1.5,
-            mascot: "#5f7d3a".into(),
         }
     }
 }
@@ -57,7 +54,7 @@ impl Theme {
         if self.pastels.len() != 5 {
             return bad("needs exactly 5 pastels");
         }
-        if ![&self.ground, &self.accent, &self.folder, &self.mascot]
+        if ![&self.ground, &self.accent, &self.folder]
             .into_iter()
             .chain(&self.pastels)
             .all(|c| is_hex(c))
@@ -81,7 +78,6 @@ impl Theme {
         fix(&mut self.ground, &d.ground);
         fix(&mut self.accent, &d.accent);
         fix(&mut self.folder, &d.folder);
-        fix(&mut self.mascot, &d.mascot);
         if self.pastels.len() != 5 {
             self.pastels = d.pastels.clone();
         }
@@ -121,8 +117,6 @@ pub struct Settings {
     pub last_folder: Option<String>,
     pub show_hidden: bool,
     pub confirm_trash: bool,
-    /// Show Moops the mascot (when the window has room).
-    pub show_mascot: bool,
     /// Sidebar shown as an icon rail.
     pub sidebar_collapsed: bool,
     /// Sidebar groups the user closed: "places" | "pins" | "drives".
@@ -181,7 +175,6 @@ impl Default for Settings {
             last_folder: None,
             show_hidden: false,
             confirm_trash: false,
-            show_mascot: true,
             sidebar_collapsed: false,
             closed_groups: Vec::new(),
             default_sort: "name".into(),
@@ -431,17 +424,19 @@ mod tests {
     }
 
     #[test]
-    fn older_files_get_moops_defaults() {
+    fn files_from_versions_with_moops_still_load() {
+        // 1.0 had a mascot colour and switch; those keys are simply ignored now.
         let d = tempdir().unwrap();
         fs::write(
             d.path().join("settings.json"),
-            r##"{"theme":{"name":"Old","accent":"#123456"}}"##,
+            r##"{"showMascot":false,"theme":{"name":"Old","accent":"#123456","mascot":"#7f5aa8"}}"##,
         )
         .unwrap();
-        let (s, _) = load(d.path());
-        assert!(s.show_mascot);
-        assert_eq!(s.theme.mascot, "#5f7d3a");
+        let (s, recovered) = load(d.path());
+        assert!(!recovered);
         assert_eq!(s.theme.accent, "#123456");
+        let saved = serde_json::to_string(&save(d.path(), s).unwrap()).unwrap();
+        assert!(!saved.contains("ascot")); // dropped on the next save
     }
 
     #[test]

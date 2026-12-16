@@ -1,14 +1,12 @@
 import "@fontsource-variable/archivo";
 import "./styles/tokens.css";
 import "./styles/app.css";
-import "./styles/moops.css";
 import { api } from "./api";
 import { startApp } from "./app";
 import { currentOs, isTauri } from "./platform";
 import { takeLegacyTagsAndPins } from "./prefs";
 import { createSettingsStore, DEFAULT_SETTINGS } from "./settings";
 import { applyTheme } from "./theme";
-import { mountMascot } from "./ui/mascot";
 import { mountFrame } from "./ui/shell";
 import { createToaster } from "./ui/toast";
 
@@ -34,8 +32,6 @@ async function boot() {
 
   const frame = mountFrame(document.querySelector<HTMLDivElement>("#app")!, os, tauri);
   startApp(frame, os, (m, o) => toaster.show(m, o), store);
-  mountMascot(document.querySelector<HTMLElement>("#moops")!);
-  document.documentElement.classList.toggle("no-moops", !store.get().showMascot);
   if (loaded.recovered) toaster.show("Your settings file was damaged, so defaults are back. The old file is saved as settings.json.bak");
   addEventListener("beforeunload", () => void store.flush());
 }

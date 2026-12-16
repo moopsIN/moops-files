@@ -78,7 +78,6 @@ const frameHtml = (os: Os) =>
       <textarea id="notes" class="paper" maxlength="300" spellcheck="true" rows="4" placeholder="Jot something about this folder…" aria-label="Notes" disabled></textarea>
       <div class="nfoot"><span><span class="nwhere"></span><span class="nstat" role="status"></span></span><span class="ncount">0 / 300</span></div>
     </section>
-    <section class="card moops" id="moops" aria-label="Moops"></section>
   </aside>`;
 
 export interface Frame {
